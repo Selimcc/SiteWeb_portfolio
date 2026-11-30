@@ -8,7 +8,8 @@
   "rules": [{ "type": "Data", "globs": ["**/*.woff2"], "fallthrough": true }],
 
   // Page publique sur status.selim.ovh (le DNS et le certificat sont créés au déploiement).
-  "workers_dev": true,
+  // Pas d'adresse *.workers.dev : tout le trafic passe par le domaine et sa règle de limitation de débit.
+  "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "status.selim.ovh", "custom_domain": true }],
 

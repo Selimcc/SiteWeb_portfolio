@@ -1,18 +1,30 @@
 // Durable Object « Assistant » : index des fiches (vecteurs en SQLite), recherche sémantique,
-// quotas journaliers et génération de la réponse en streaming. Tout reste dans le plan Free :
-// au-delà des 10 000 neurones/jour de Workers AI, les appels échouent au lieu d'être facturés,
-// et les plafonds ci-dessous évitent d'y arriver.
+// quotas journaliers, file d'attente et génération de la réponse en streaming. Tout reste dans le
+// plan Free : au-delà des 10 000 neurones/jour de Workers AI, les appels échouent au lieu d'être
+// facturés, et les plafonds ci-dessous évitent d'y arriver.
 import { DurableObject } from "cloudflare:workers";
 import { parseSiteData } from "./parse.js";
 import { buildChunks, CORPUS_VERSION } from "./corpus.js";
 import { mockAI } from "./mock-ai.js";
 import { AnswerFilter, BLOCKED_ANSWER, parseCategory, readVerdict } from "./guard.js";
+import { Gate } from "./queue.js";
 
 const enc = new TextEncoder();
 const TOP_K = 4;
 const MAX_SOURCES = 3;
 const MAX_QUESTION = 500;
 const MAX_TURNS = 6;
+const QUEUE_WAIT = 25000; // attente maximale dans la file, en ms
+
+const REFUSALS = {
+  short: "Posez une question un peu plus précise.",
+  global: "L'assistant a atteint son quota de questions pour aujourd'hui. Réessayez demain, ou écrivez directement à Selim : contact@selim.ovh.",
+  visitor: "Vous avez atteint la limite de questions pour aujourd'hui. Pour aller plus loin, écrivez à Selim : contact@selim.ovh.",
+  burst: "Une question à la fois, s'il vous plaît.",
+  busy: "Beaucoup de questions arrivent en même temps. Réessayez dans une minute.",
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8" } });
 
@@ -90,6 +102,8 @@ export class Assistant extends DurableObject {
     this.ai = env.MOCK_AI === "1" ? mockAI : env.AI; // MOCK_AI=1 : tests en local, sans Workers AI
     this.cache = null; // fiches + vecteurs gardés en mémoire tant que l'objet est actif
     this.lastSeen = new Map(); // anti-rafale par visiteur
+    const setting = (v, fallback) => (v === undefined || v === "" || Number.isNaN(Number(v)) ? fallback : Number(v));
+    this.gate = new Gate({ slots: setting(env.CONCURRENCY, 4), size: setting(env.QUEUE_SIZE, 8), wait: QUEUE_WAIT });
   }
 
   getMeta(k) {
@@ -167,19 +181,29 @@ export class Assistant extends DurableObject {
   }
 
   // Quotas : par visiteur et global, remis à zéro chaque jour (UTC, comme le quota Workers AI).
-  checkQuota(who) {
-    const day = new Date().toISOString().slice(0, 10);
-    const n = (w) => this.sql.exec("SELECT n FROM usage WHERE day = ? AND who = ?", day, w).toArray()[0]?.n ?? 0;
+  // Renvoie la limite atteinte, sans rien décompter.
+  quota(who) {
+    const n = (w) => this.sql.exec("SELECT n FROM usage WHERE day = ? AND who = ?", today(), w).toArray()[0]?.n ?? 0;
     if (n("*") >= Number(this.env.DAILY_LIMIT)) return "global";
     if (n(who) >= Number(this.env.IP_DAILY_LIMIT)) return "visitor";
-    const last = this.lastSeen.get(who) || 0;
-    if (Date.now() - last < 3000) return "burst";
-    this.lastSeen.set(who, Date.now());
+    return null;
+  }
+
+  // Décompte une question, une fois sa place obtenue dans la file.
+  spend(who) {
     for (const w of ["*", who]) {
-      this.sql.exec("INSERT INTO usage (day, who, n) VALUES (?, ?, 1) ON CONFLICT(day, who) DO UPDATE SET n = n + 1", day, w);
+      this.sql.exec("INSERT INTO usage (day, who, n) VALUES (?, ?, 1) ON CONFLICT(day, who) DO UPDATE SET n = n + 1", today(), w);
     }
     this.sql.exec("DELETE FROM usage WHERE day < ?", new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10));
-    return null;
+  }
+
+  // Anti-rafale : une question toutes les 3 secondes au plus par visiteur.
+  tooSoon(who) {
+    const now = Date.now();
+    if (now - (this.lastSeen.get(who) || 0) < 3000) return true;
+    if (this.lastSeen.size > 500) for (const [k, t] of this.lastSeen) if (now - t > 60000) this.lastSeen.delete(k);
+    this.lastSeen.set(who, now);
+    return false;
   }
 
   // Routage : quelle sorte de question ? En cas d'échec, réponse professionnelle classique.
@@ -258,24 +282,40 @@ export class Assistant extends DurableObject {
     const who = await this.visitor(String(ip || "inconnu"));
     const { readable, writable } = new TransformStream();
     const writer = writable.getWriter();
-    const send = (obj) => writer.write(enc.encode(`data: ${JSON.stringify(obj)}\n\n`));
+    // Visiteur parti (onglet fermé, panneau refermé) : il quitte la file et la génération s'arrête.
+    const gone = new AbortController();
+    writer.closed.catch(() => gone.abort());
+    const write = (text) => writer.write(enc.encode(text)).then(
+      () => true,
+      () => (gone.abort(), false),
+    );
+    const send = (obj) => write(`data: ${JSON.stringify(obj)}\n\n`);
+    // Une connexion coupée ne se remarque qu'en écrivant : pendant l'attente, un commentaire SSE
+    // (ignoré par la page) part toutes les 1,5 s.
+    const ping = () => write(": attente\n\n");
 
     (async () => {
+      let release = null;
       try {
-        if (question.length < 2) {
-          await send({ error: "Pose une question un peu plus précise." });
+        const refused = question.length < 2 ? "short" : this.quota(who) || (this.tooSoon(who) ? "burst" : null);
+        if (refused) {
+          await send({ error: REFUSALS[refused] });
           return;
         }
-        const blocked = this.checkQuota(who);
-        if (blocked) {
-          const msg = {
-            global: "L'assistant a atteint son quota de questions pour aujourd'hui. Réessayez demain, ou écrivez directement à Selim : contact@selim.ovh.",
-            visitor: "Vous avez atteint la limite de questions pour aujourd'hui. Pour aller plus loin, écrivez à Selim : contact@selim.ovh.",
-            burst: "Une question à la fois, s'il vous plaît.",
-          }[blocked];
-          await send({ error: msg });
+        // File d'attente : au plus CONCURRENCY réponses en même temps, les suivantes voient leur position.
+        const beat = setInterval(ping, 1500);
+        release = await this.gate.enter((position) => send({ queue: position }), gone.signal).finally(() => clearInterval(beat));
+        if (!release) {
+          if (!gone.signal.aborted) await send({ error: REFUSALS.busy });
           return;
         }
+        if (!(await ping())) return; // parti juste avant son tour : rien n'est décompté
+        const late = this.quota(who); // le quota a pu être atteint pendant l'attente
+        if (late) {
+          await send({ error: REFUSALS[late] });
+          return;
+        }
+        this.spend(who);
         if (this.count() === 0 || this.getMeta("corpus_version") !== CORPUS_VERSION) await this.reindex(true);
 
         const past = (Array.isArray(history) ? history : [])
@@ -311,9 +351,10 @@ export class Assistant extends DurableObject {
           if (!verdict.safe) return true;
           timing.first ??= Date.now() - t0;
           const r = filter.push(t);
-          if (r.text) await send({ t: r.text });
+          if (r.text && !(await send({ t: r.text }))) return true; // plus personne pour lire la suite
           return r.stop;
         });
+        if (gone.signal.aborted) return;
         verdict ??= await guard;
         if (!verdict.safe) {
           await refuse(verdict);
@@ -333,6 +374,7 @@ export class Assistant extends DurableObject {
         console.error("Ask Selim :", e?.message || e);
         await send({ error: "L'assistant est momentanément indisponible. Vous pouvez écrire directement à Selim : contact@selim.ovh." });
       } finally {
+        release?.();
         await writer.close().catch(() => {});
       }
     })();

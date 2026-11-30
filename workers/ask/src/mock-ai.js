@@ -27,7 +27,10 @@ export const mockAI = {
     const enc = new TextEncoder();
     return new ReadableStream({
       async start(controller) {
-        for (const w of words) controller.enqueue(enc.encode(`data: ${JSON.stringify({ response: w + " " })}\n\n`));
+        for (const w of words) {
+          await new Promise((r) => setTimeout(r, 60)); // rythme d'un vrai modèle, pour voir la file d'attente
+          controller.enqueue(enc.encode(`data: ${JSON.stringify({ response: w + " " })}\n\n`));
+        }
         controller.enqueue(enc.encode("data: [DONE]\n\n"));
         controller.close();
       },

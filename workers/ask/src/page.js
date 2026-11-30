@@ -1,5 +1,6 @@
 // Page de discussion d'Ask Selim (HTML + CSS + JS en un seul fichier, sans dépendance).
 // ?embed=1 : version sans en-tête, intégrée dans le panneau du portfolio.
+// sitekey : clé publique Turnstile ; vide tant que l'anti-robot n'est pas configuré.
 
 const SUGGESTIONS = [
   "Quelles sont ses compétences en cloud ?",
@@ -8,7 +9,8 @@ const SUGGESTIONS = [
   "Est-il disponible pour un CDI ?",
 ];
 
-export function renderPage({ embed }) {
+export function renderPage({ embed, sitekey = "" }) {
+  const key = String(sitekey).replace(/[^\w-]/g, "");
   return `<!doctype html>
 <html lang="fr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -35,6 +37,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
 .err{align-self:flex-start;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B}
 .src{margin-top:8px;font-size:12px;color:var(--muted)}
+.wait{color:var(--muted)}
+.wait sup{font-size:.7em;line-height:0}
+.ts{display:flex;justify-content:center;padding:0 18px;background:var(--card)}
 .typing::after{content:"";display:inline-block;width:7px;height:15px;margin-left:2px;vertical-align:-2px;background:var(--accent);animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -55,6 +60,7 @@ ${embed ? "" : `<header><a class="brand" href="https://selim.ovh"><span class="l
   <div class="msg bot"><p>Bonjour ! Je réponds à vos questions sur le parcours, les compétences et les projets de Selim, à partir de son portfolio et de son CV.</p></div>
   <div class="chips" id="chips">${SUGGESTIONS.map((s) => `<button type="button">${s}</button>`).join("")}</div>
 </div>
+${key ? `<div class="ts" id="ts"></div>` : ""}
 <form id="f" autocomplete="off">
   <textarea id="q" rows="1" maxlength="500" placeholder="Posez votre question…" aria-label="Votre question"></textarea>
   <button class="send" id="send" type="submit" aria-label="Envoyer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
@@ -93,6 +99,58 @@ ${embed ? "" : `<header><a class="brand" href="https://selim.ovh"><span class="l
     return el;
   };
   function grow() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 140) + "px"; }
+
+  // Anti-robot (Cloudflare Turnstile) : invisible pour presque tous les visiteurs, chargé dès que le
+  // visiteur s'apprête à écrire. Le jeton accompagne la première question ; le serveur répond avec une
+  // passe valable 30 minutes, envoyée avec les questions suivantes.
+  const SITEKEY = "${key}";
+  let pass = null;
+  const ts = { id: null, token: null, running: false, wait: null, ready: null };
+  function tsLoad() {
+    if (!SITEKEY) return Promise.resolve(false);
+    return (ts.ready ||= new Promise((resolve) => {
+      window.onTurnstileLoad = () => {
+        try {
+          ts.running = true;
+          ts.id = turnstile.render("#ts", {
+            sitekey: SITEKEY, appearance: "interaction-only", size: "flexible", theme: "light",
+            "refresh-expired": "manual", "response-field": false,
+            callback: (t) => { ts.running = false; if (ts.wait) ts.wait(t); else ts.token = t; },
+            "expired-callback": () => { ts.token = null; },
+            "error-callback": () => { ts.running = false; if (ts.wait) ts.wait(null); return true; },
+            "timeout-callback": () => { ts.running = false; if (ts.wait) ts.wait(null); },
+          });
+          resolve(true);
+        } catch (e) { resolve(false); }
+      };
+      const s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad";
+      s.async = true;
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    }));
+  }
+  async function tsToken() {
+    if (!(await tsLoad())) return null;
+    if (ts.token) { const t = ts.token; ts.token = null; return t; }
+    if (!ts.running) { ts.running = true; turnstile.reset(ts.id); }
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => done(null), 60000);
+      function done(t) { clearTimeout(timer); ts.wait = null; resolve(t); }
+      ts.wait = done;
+    });
+  }
+  async function post(text) {
+    const headers = { "content-type": "application/json" };
+    if (pass) headers["x-ask-pass"] = pass;
+    else if (SITEKEY) {
+      const token = await tsToken();
+      if (!token) return null;
+      headers["x-turnstile-token"] = token;
+    }
+    return fetch("/api/ask", { method: "POST", headers, body: JSON.stringify({ question: text, history }) });
+  }
+
   async function ask(text) {
     text = text.trim();
     if (!text || busy) return;
@@ -102,9 +160,17 @@ ${embed ? "" : `<header><a class="brand" href="https://selim.ovh"><span class="l
     q.value = ""; grow();
     const bot = add("bot typing", "");
     let answer = "", sources = [];
+    const wait = (html) => { if (!answer) { bot.innerHTML = '<span class="wait">' + html + "</span>"; log.scrollTop = log.scrollHeight; } };
+    const fail = (msg) => { bot.className = "msg err"; bot.innerHTML = md(msg); };
     try {
-      const res = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: text, history }) });
+      if (SITEKEY && !pass && !ts.token) wait("Vérification anti-robot…");
+      let res = await post(text);
+      // Passe expirée ou nouvelle adresse IP (passage du Wi-Fi à la 4G…) : une nouvelle vérification
+      if (res && res.status === 403 && SITEKEY) { pass = null; res = await post(text); }
+      if (!res || res.status === 403) return fail("La vérification anti-robot n'a pas abouti. Réessayez dans un instant, ou écrivez directement à Selim : contact@selim.ovh");
+      if (res.status === 429) return fail("Trop de requêtes en peu de temps. Patientez quelques secondes, puis réessayez.");
       if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
+      pass = res.headers.get("x-ask-pass") || pass;
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buf = "";
       for (;;) {
@@ -116,9 +182,10 @@ ${embed ? "" : `<header><a class="brand" href="https://selim.ovh"><span class="l
           const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
           if (!chunk.startsWith("data:")) continue;
           const ev = JSON.parse(chunk.slice(5));
+          if (ev.queue) wait("Il y a du monde en ce moment : votre question " + (ev.queue === 1 ? "passe juste après." : "est " + ev.queue + "<sup>e</sup> dans la file."));
           if (ev.sources) sources = ev.sources;
           if (ev.t) { answer += ev.t; bot.innerHTML = md(answer); log.scrollTop = log.scrollHeight; }
-          if (ev.error) { bot.className = "msg err"; bot.innerHTML = md(ev.error); }
+          if (ev.error) fail(ev.error);
         }
       }
       bot.classList.remove("typing");
@@ -128,8 +195,7 @@ ${embed ? "" : `<header><a class="brand" href="https://selim.ovh"><span class="l
         history.splice(0, Math.max(0, history.length - 6));
       }
     } catch (e) {
-      bot.className = "msg err";
-      bot.innerHTML = "<p>Connexion impossible pour le moment. Vous pouvez écrire directement à Selim : <a href=\\"mailto:contact@selim.ovh\\">contact@selim.ovh</a></p>";
+      fail("Connexion impossible pour le moment. Vous pouvez écrire directement à Selim : contact@selim.ovh");
     } finally {
       busy = false; sendBtn.disabled = false; q.focus();
     }
@@ -138,6 +204,12 @@ ${embed ? "" : `<header><a class="brand" href="https://selim.ovh"><span class="l
   q.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(q.value); } });
   q.addEventListener("input", grow);
   document.getElementById("chips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) ask(b.textContent); });
+  if (SITEKEY) {
+    q.addEventListener("focus", tsLoad, { once: true });
+    q.addEventListener("input", tsLoad, { once: true });
+    document.getElementById("chips").addEventListener("pointerdown", tsLoad, { once: true });
+    ${embed ? "" : "tsLoad(); // page ouverte directement : le visiteur vient pour poser une question"}
+  }
   ${embed ? `// Intégré au portfolio : Échap ferme le panneau parent ; quand le panneau prend le focus,
   // le champ est prêt à la saisie (souris/clavier uniquement, pour ne pas sortir le clavier sur mobile)
   addEventListener("keydown", (e) => { if (e.key === "Escape") parent.postMessage("ask:close", "*"); });
