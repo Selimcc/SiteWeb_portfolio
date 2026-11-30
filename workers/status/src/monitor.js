@@ -103,7 +103,7 @@ export class Monitor extends DurableObject {
       runs: this.sql.exec("SELECT ts, up, total, ms FROM runs WHERE ts >= ? ORDER BY ts", since).toArray(),
       // Dernières 24 h par tranches de 30 minutes : temps de réponse moyen et échecs
       spark: this.sql.exec(
-        "SELECT id, (ts - ?) / 1800000 AS b, AVG(CASE WHEN ok = 1 THEN ms END) AS ms, SUM(ok) AS up, COUNT(*) AS n FROM checks WHERE ts >= ? GROUP BY id, b",
+        "SELECT id, CAST((ts - ?) / 1800000 AS INTEGER) AS b, AVG(CASE WHEN ok = 1 THEN ms END) AS ms, SUM(ok) AS up, COUNT(*) AS n FROM checks WHERE ts >= ? GROUP BY id, b",
         since, since,
       ).toArray(),
     };
