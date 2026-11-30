@@ -328,16 +328,19 @@ export function renderPage(data, now, script) {
 <meta property="og:title" content="État des services · Selim Jabnoun">
 <meta property="og:description" content="Mes sites et applications, vérifiés toutes les 10 minutes.">
 <link rel="icon" href="/favicon.svg?s=${data.overall}" type="image/svg+xml">
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Statut">
 <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin>
 <style>${CSS}</style>
 </head>
 <body data-last-check="${data.lastCheck || 0}">
-<main id="live" data-state="${data.overall}">
+<main id="live" data-state="${data.overall}" data-down="${data.down}">
   <section class="hero">
     <div class="wrap">
       <nav class="top" aria-label="Navigation">
         <a class="brand" href="https://selim.ovh"><span class="mono">SJ</span><span>Selim Jabnoun</span></a>
-        <span class="links"><a href="https://selim.ovh">Portfolio</a><a href="https://ask.selim.ovh">Ask Selim</a></span>
+        <span class="links"><a href="https://selim.ovh">Portfolio</a><a href="https://ask.selim.ovh">Ask Selim</a><span class="offline-note" role="status">Hors ligne : dernier état connu</span></span>
       </nav>
       <h1>${esc(headline(data))}</h1>
       <p class="lede">${plural(n, "site ou application", "sites et applications")}, vérifiés toutes les 10 minutes.${when}</p>
@@ -464,15 +467,36 @@ export const SCRIPT = `(() => {
     if (head) setOpen(head.closest(".svc"), !head.closest(".svc").classList.contains("open"));
   });
 
+  // Application installée (voir /app/) : le nombre de services en panne s'affiche sur son icône, elle
+  // se tient à jour même réduite et, hors connexion, montre le dernier état connu.
+  const app = matchMedia("(display-mode: standalone)").matches;
+  if (app && "serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js", { scope: "/" }).catch(() => {});
+  function badge(down) {
+    if (!navigator.setAppBadge) return;
+    (down > 0 ? navigator.setAppBadge(down) : navigator.clearAppBadge()).catch(() => {});
+  }
+  badge(Number($("#live").dataset.down || 0));
+  const net = () => document.documentElement.classList.toggle("offline", !navigator.onLine);
+  net();
+  addEventListener("offline", net);
+  addEventListener("online", () => { net(); refresh(); });
+
   // Mise à jour en direct : après chaque vérification, la page se recharge en fondu, sans perdre les détails ouverts.
   let last = Number(document.body.dataset.lastCheck || 0);
   let busy = false;
   async function refresh() {
-    if (document.hidden || busy) return;
+    if (busy || (document.hidden && !app)) return;
     busy = true;
     try {
       const s = await (await fetch("/api/status", { cache: "no-store" })).json();
+      badge(s.down || 0);
       if (!s.lastCheck || s.lastCheck <= last) return;
+      if (document.hidden) {
+        // Application réduite : l'icône et le titre suivent, la page se met à jour à son retour
+        document.title = s.overall === "down" ? "État des services de Selim Jabnoun (" + s.down + " en panne)" : "État des services de Selim Jabnoun";
+        $("link[rel=icon]").href = "/favicon.svg?s=" + s.overall;
+        return;
+      }
       const doc = new DOMParser().parseFromString(await (await fetch("/", { cache: "no-store" })).text(), "text/html");
       const next = Number(doc.body.dataset.lastCheck || 0);
       if (next <= last) return;
@@ -542,6 +566,9 @@ a{color:inherit}
 .links{display:flex;gap:6px}
 .links a{color:rgba(255,255,255,.78);text-decoration:none;font-size:14.5px;font-weight:500;padding:8px 12px;border-radius:999px;transition:background .2s,color .2s}
 .links a:hover{color:#fff;background:rgba(255,255,255,.09)}
+.offline-note{display:none;align-items:center;padding:7px 13px;border-radius:999px;font-size:13.5px;font-weight:500;color:#FECDD3;background:rgba(251,113,133,.16)}
+html.offline .offline-note{display:inline-flex}
+html.offline .links a{display:none}
 h1{margin-top:clamp(40px,7vw,72px);font-size:clamp(2.15rem,5.4vw,3.75rem);line-height:1.04;font-weight:650;letter-spacing:-.038em;max-width:17ch;text-wrap:balance}
 .lede{margin-top:16px;max-width:60ch;color:rgba(255,255,255,.74);font-size:clamp(1rem,1.5vw,1.075rem)}
 .lede span{color:#fff;font-weight:500}

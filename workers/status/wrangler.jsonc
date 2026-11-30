@@ -5,7 +5,10 @@
   "compatibility_date": "2026-10-01",
   "observability": { "enabled": true },
   // La police Inter est importée comme donnée binaire et servie sur /inter.woff2.
-  "rules": [{ "type": "Data", "globs": ["**/*.woff2"], "fallthrough": true }],
+  "rules": [
+    { "type": "Data", "globs": ["**/*.woff2", "**/*.png"], "fallthrough": true },
+    { "type": "Text", "globs": ["**/*.svg"], "fallthrough": true }
+  ],
 
   // Page publique sur status.selim.ovh (le DNS et le certificat sont créés au déploiement).
   // Pas d'adresse *.workers.dev : tout le trafic passe par le domaine et sa règle de limitation de débit.
