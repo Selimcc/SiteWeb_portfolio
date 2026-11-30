@@ -1,7 +1,7 @@
 // Garde-fous de l'assistant, en plus des quotas :
 // 1. Llama Guard 3 modère la question (contenus dangereux, haineux, atteintes à la vie privée…) ;
-// 2. un appel de routage classe la question (professionnelle, décalée, hors sujet, privée, refus),
-//    et chaque catégorie a ses propres consignes de réponse ;
+// 2. un appel de routage classe la question (professionnelle, décalée, hors sujet, privée, refus)
+//    pendant que la réponse s'écrit : il décide des sources affichées et des limites de longueur ;
 // 3. le texte généré passe dans un filtre : renvois [1] retirés, réponses hors sujet coupées
 //    après deux phrases, longueur plafonnée même si le modèle s'emballe.
 
@@ -34,11 +34,8 @@ export function readVerdict(res) {
 // quand la réponse doit s'arrêter là (le flux du modèle est alors interrompu).
 export class AnswerFilter {
   constructor(cat = "PRO", { offTopicSentences = 2, offTopicWords = 60, offTopicHard = 80, proWords = 150, proHard = 190 } = {}) {
-    const pro = cat === "PRO";
-    this.cat = cat;
-    this.maxSentences = pro ? Infinity : offTopicSentences;
-    this.softWords = pro ? proWords : offTopicWords;
-    this.hardWords = pro ? proHard : offTopicHard;
+    this.limits = { offTopicSentences, offTopicWords, offTopicHard, proWords, proHard };
+    this.setCategory(cat);
     this.started = false;
     this.sentences = 0;
     this.words = 0;
@@ -47,6 +44,16 @@ export class AnswerFilter {
     this.stopped = false;
     this.hold = ""; // fin de morceau gardée pour le suivant (espaces, renvoi [2] coupé en deux)
     this.text = "";
+  }
+
+  // La catégorie peut arriver en cours de route (le routage tourne en parallèle de la génération) :
+  // les limites s'appliquent dès qu'elle est connue.
+  setCategory(cat) {
+    const pro = cat === "PRO";
+    this.cat = cat;
+    this.maxSentences = pro ? Infinity : this.limits.offTopicSentences;
+    this.softWords = pro ? this.limits.proWords : this.limits.offTopicWords;
+    this.hardWords = pro ? this.limits.proHard : this.limits.offTopicHard;
   }
 
   push(chunk) {

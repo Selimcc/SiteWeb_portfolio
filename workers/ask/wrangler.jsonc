@@ -27,9 +27,9 @@
     "EMBED_MODEL": "@cf/baai/bge-m3",
     // Garde-fous (voir src/guard.js) : modération de chaque question, puis routage par catégorie.
     "GUARD_MODEL": "@cf/meta/llama-guard-3-8b",
-    "ROUTER_MODEL": "@cf/google/gemma-4-26b-a4b-it",
-    // ~90 neurones par question professionnelle, ~40 hors sujet : 100 questions/jour restent sous les 10 000 neurones gratuits.
-    "DAILY_LIMIT": "100",
+    "ROUTER_MODEL": "@cf/mistralai/mistral-small-3.1-24b-instruct",
+    // ~105 neurones par question (modération, routage, réponse) : 90 questions/jour restent sous les 10 000 neurones gratuits.
+    "DAILY_LIMIT": "90",
     "IP_DAILY_LIMIT": "40",
     "ALLOWED_ORIGINS": "https://ask.selim.ovh,https://selim.ovh,https://www.selim.ovh",
     "MOCK_AI": "0"

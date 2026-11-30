@@ -78,3 +78,15 @@ test("même résultat quel que soit le découpage du flux", () => {
     for (let size = 1; size <= 9; size++) assert.equal(run(text, cat, size).out, want, `${cat}, morceaux de ${size}`);
   }
 });
+
+test("catégorie connue en cours de route : la limite hors sujet s'applique", () => {
+  const f = new AnswerFilter("PRO");
+  let out = f.push("Bonne question. ").text;
+  f.setCategory("HORS_SUJET");
+  for (const part of ["Ce n'est pas mon rayon. ", "Parlons de Selim. ", "Autre phrase."]) {
+    const r = f.push(part);
+    out += r.text;
+    if (r.stop) break;
+  }
+  assert.equal(out.trim(), "Bonne question. Ce n'est pas mon rayon.");
+});
