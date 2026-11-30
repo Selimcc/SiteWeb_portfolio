@@ -1,0 +1,190 @@
+// Monitor de selim.ovh : vérifie tous les projets toutes les 10 minutes, envoie un mail en cas de panne,
+// de rétablissement ou d'expiration proche du domaine, et publie la page status.selim.ovh.
+import { Monitor } from "./monitor.js";
+import { SERVICES, DOMAIN_REMINDERS } from "./services.js";
+import { runCheck } from "./checks.js";
+import { sendMail, layout, esc } from "./mail.js";
+import { summarize, renderPage, FAVICON } from "./page.js";
+
+export { Monitor };
+
+const PAGE = "https://status.selim.ovh";
+const HOUR = 3600000;
+const byId = Object.fromEntries(SERVICES.map((s) => [s.id, s]));
+const monitor = (env) => env.MONITOR.get(env.MONITOR.idFromName("main"));
+const fmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
+
+function duration(ms) {
+  const m = Math.max(1, Math.round(ms / 60000));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (h < 48) return r ? `${h} h ${r} min` : `${h} h`;
+  return `${Math.round(h / 24)} j`;
+}
+
+// Jour, heure et semaine à l'heure de Paris (pour le bilan du lundi matin).
+function paris(now) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(new Date(now))
+      .map((x) => [x.type, x.value]),
+  );
+  return { weekday: p.weekday, hour: Number(p.hour), minute: Number(p.minute), date: `${p.year}-${p.month}-${p.day}` };
+}
+
+async function alert(env, ev) {
+  const s = byId[ev.id];
+  if (!s) return;
+  if (ev.type === "down") {
+    const lines = [
+      `<strong>${esc(s.name)}</strong> ne répond plus correctement depuis le ${esc(fmt.format(new Date(ev.start)))}.`,
+      `Détail : ${esc(ev.detail || "inconnu")}`,
+      s.url ? `Adresse vérifiée : <a href="${esc(s.url)}">${esc(s.url)}</a>` : "",
+      "Tu recevras un autre mail dès que le service sera rétabli.",
+    ].filter(Boolean);
+    await sendMail(env, {
+      subject: `Panne : ${s.name}`,
+      text: `${s.name} ne répond plus correctement depuis le ${fmt.format(new Date(ev.start))}.\nDétail : ${ev.detail || "inconnu"}\n${s.url || ""}\n\n${PAGE}`,
+      html: layout(`Panne : ${s.name}`, lines, PAGE),
+    });
+  } else {
+    const d = duration(ev.end - ev.start);
+    await sendMail(env, {
+      subject: `Rétabli : ${s.name} (panne de ${d})`,
+      text: `${s.name} est de nouveau en ligne. La panne a duré ${d} (depuis le ${fmt.format(new Date(ev.start))}).\n\n${PAGE}`,
+      html: layout(`Rétabli : ${s.name}`, [`<strong>${esc(s.name)}</strong> est de nouveau en ligne.`, `La panne a duré ${esc(d)}, depuis le ${esc(fmt.format(new Date(ev.start)))}.`], PAGE),
+    });
+  }
+}
+
+async function domainReminder(env, m, r) {
+  if (r.days == null || !r.expiry) return;
+  const threshold = DOMAIN_REMINDERS.filter((d) => r.days <= d).sort((a, b) => a - b)[0];
+  if (threshold === undefined) return;
+  const key = `remind_${r.expiry.slice(0, 10)}_${threshold}`;
+  if ((await m.meta([key]))[key]) return;
+  const s = byId[r.id];
+  const ok = await sendMail(env, {
+    subject: `${s.domain} expire dans ${r.days} jour${r.days > 1 ? "s" : ""}`,
+    text: `Le nom de domaine ${s.domain} ${r.info}.\nRenouvelle-le dans l'espace client OVH (Noms de domaine > ${s.domain} > Renouveler), ou active le renouvellement automatique.\n\n${PAGE}`,
+    html: layout(`${s.domain} expire dans ${r.days} jour${r.days > 1 ? "s" : ""}`, [
+      `Le nom de domaine <strong>${esc(s.domain)}</strong> ${esc(r.info)}.`,
+      "S'il expire, le portfolio, les mails contact@ et Ask Selim tombent en même temps.",
+      "Renouvelle-le dans l'espace client OVH, ou active le renouvellement automatique pour ne plus y penser.",
+    ], PAGE),
+  });
+  if (ok) await m.setMeta({ [key]: Date.now() });
+}
+
+async function hello(env, results) {
+  const list = results
+    .map((r) => `${r.ok ? "OK" : "À surveiller"} · ${byId[r.id]?.name || r.id}${r.info ? ` (${r.info})` : ""}`)
+    .join("\n");
+  return sendMail(env, {
+    subject: "Le monitor de selim.ovh est en ligne",
+    text: `Le monitor vérifie désormais ${SERVICES.length} services toutes les 10 minutes.\n\n${list}\n\nTu recevras un mail en cas de panne, au rétablissement, avant l'expiration du domaine, et un bilan chaque lundi matin.\n\n${PAGE}`,
+    html: layout("Le monitor est en ligne", [
+      `Je vérifie désormais <strong>${SERVICES.length} services</strong> toutes les 10 minutes :`,
+      results.map((r) => `${r.ok ? "🟢" : "🟠"} ${esc(byId[r.id]?.name || r.id)}${r.info ? ` <span style="color:#64748B">(${esc(r.info)})</span>` : ""}`).join("<br>"),
+      "Tu recevras un mail en cas de panne, au rétablissement, avant l'expiration du domaine, et un bilan chaque lundi matin.",
+    ], PAGE),
+  });
+}
+
+async function weeklyDigest(env, m, now) {
+  const w = await m.weekly(now);
+  const rows = SERVICES.map((s) => {
+    const u = w.uptime.find((x) => x.id === s.id);
+    const pct = u && u.total ? Math.round((u.up / u.total) * 1000) / 10 : null;
+    return { name: s.name, pct };
+  });
+  const incidents = w.incidents.map((i) => `${byId[i.id]?.name || i.id} : ${fmt.format(new Date(i.start))}${i.end ? `, ${duration(i.end - i.start)}` : ", en cours"}`);
+  const fmtPct = (p) => (p === null ? "pas de données" : `${String(p).replace(".", ",")} %`);
+  return sendMail(env, {
+    subject: `Bilan de la semaine : ${incidents.length ? `${incidents.length} incident${incidents.length > 1 ? "s" : ""}` : "aucun incident"}`,
+    text: `Disponibilité sur 7 jours :\n${rows.map((r) => `- ${r.name} : ${fmtPct(r.pct)}`).join("\n")}\n\nIncidents :\n${incidents.length ? incidents.join("\n") : "aucun"}\n\n${PAGE}`,
+    html: layout("Bilan de la semaine", [
+      "Disponibilité sur les 7 derniers jours :",
+      rows.map((r) => `${esc(r.name)} : <strong>${fmtPct(r.pct)}</strong>`).join("<br>"),
+      incidents.length ? `Incidents :<br>${incidents.map(esc).join("<br>")}` : "Aucun incident cette semaine.",
+    ], PAGE),
+  });
+}
+
+async function runAll(env, now) {
+  const m = monitor(env);
+  const meta = await m.meta(["domain_at", "hello", "digest_day", "pruned_day"]);
+  const domainDue = !meta.domain_at || now - Number(meta.domain_at) > 6 * HOUR;
+  const due = SERVICES.filter((s) => s.type !== "domain" || domainDue);
+  const results = await Promise.all(due.map(runCheck));
+  const events = await m.record(results, now);
+  for (const ev of events) await alert(env, ev);
+
+  const updates = {};
+  const dom = results.find((r) => byId[r.id]?.type === "domain");
+  if (dom?.ok && dom.days != null) {
+    updates.domain_at = now; // sinon on réessaie au prochain passage
+    await domainReminder(env, m, dom);
+  }
+  if (!meta.hello && (await hello(env, results))) updates.hello = now;
+
+  const p = paris(now);
+  if (p.weekday === "Mon" && p.hour === 8 && meta.digest_day !== p.date) {
+    if (await weeklyDigest(env, m, now)) updates.digest_day = p.date;
+  }
+  if (meta.pruned_day !== p.date) {
+    await m.prune(now);
+    updates.pruned_day = p.date;
+  }
+  if (Object.keys(updates).length) await m.setMeta(updates);
+  return { results, events };
+}
+
+async function status(env, now) {
+  return summarize(await monitor(env).snapshot(now), now);
+}
+
+const json = (data, headers = {}) =>
+  new Response(JSON.stringify(data), { headers: { "content-type": "application/json; charset=utf-8", ...headers } });
+
+export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runAll(env, event.scheduledTime).catch((e) => console.error("Échec du cycle de vérification :", e)));
+  },
+
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    const now = Date.now();
+    if (req.method !== "GET" && req.method !== "HEAD") return new Response("Méthode non autorisée", { status: 405 });
+
+    if (url.pathname === "/api/health") return json({ ok: true });
+    if (url.pathname === "/favicon.svg") return new Response(FAVICON, { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
+    if (url.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n", { headers: { "content-type": "text/plain" } });
+
+    if (url.pathname === "/api/status") {
+      const data = await status(env, now);
+      return json(data, { "access-control-allow-origin": "*", "cache-control": "public, max-age=60" });
+    }
+
+    if (url.pathname === "/") {
+      const cache = caches.default;
+      const key = new Request(url.origin + "/", { method: "GET" });
+      const hit = await cache.match(key);
+      if (hit) return hit;
+      const res = new Response(renderPage(await status(env, now)), {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "public, max-age=60",
+          "x-content-type-options": "nosniff",
+          "referrer-policy": "strict-origin-when-cross-origin",
+          "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        },
+      });
+      ctx.waitUntil(cache.put(key, res.clone()));
+      return res;
+    }
+
+    return new Response("Introuvable", { status: 404 });
+  },
+};

@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "selim-status",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "observability": { "enabled": true },
+
+  // Page publique sur status.selim.ovh (le DNS et le certificat sont créés au déploiement).
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [{ "pattern": "status.selim.ovh", "custom_domain": true }],
+
+  // Une vérification toutes les 10 minutes (1 des 5 tâches planifiées du plan Free).
+  "triggers": { "crons": ["*/10 * * * *"] },
+
+  // État, historique et incidents : Durable Object avec stockage SQLite (inclus dans le plan Free).
+  "durable_objects": { "bindings": [{ "name": "MONITOR", "class_name": "Monitor" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Monitor"] }],
+
+  // Alertes par mail : gratuit vers une adresse de destination vérifiée dans Email Routing.
+  "send_email": [{ "name": "MAILER", "destination_address": "selimjabnoun039@gmail.com" }],
+
+  "vars": {
+    "ALERT_FROM": "status@selim.ovh",
+    "ALERT_TO": "selimjabnoun039@gmail.com"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ask-selim",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "observability": { "enabled": true },
+
+  // Page publique sur ask.selim.ovh (le DNS et le certificat sont créés au déploiement).
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [{ "pattern": "ask.selim.ovh", "custom_domain": true }],
+
+  // Workers AI : 10 000 neurones offerts par jour. En plan Free, rien n'est jamais facturé.
+  "ai": { "binding": "AI" },
+
+  // Index, quotas et génération : Durable Object avec stockage SQLite (inclus dans le plan Free).
+  "durable_objects": { "bindings": [{ "name": "ASSISTANT", "class_name": "Assistant" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Assistant"] }],
+
+  // Relit js/data.js chaque nuit et met l'index à jour s'il a changé (1 des 5 tâches planifiées du plan Free).
+  "triggers": { "crons": ["17 3 * * *"] },
+
+  "vars": {
+    "SOURCE_URL": "https://www.selim.ovh/js/data.js",
+    // Mistral Small 3.1 (bon en français) ; les suivants servent de secours.
+    "MODELS": "@cf/mistralai/mistral-small-3.1-24b-instruct,@cf/google/gemma-4-26b-a4b-it,@cf/meta/llama-3.1-8b-instruct-fp8",
+    "EMBED_MODEL": "@cf/baai/bge-m3",
+    // ~70 neurones par question avec Mistral : 120 questions/jour restent sous les 10 000 neurones gratuits.
+    "DAILY_LIMIT": "120",
+    "IP_DAILY_LIMIT": "15",
+    "ALLOWED_ORIGINS": "https://ask.selim.ovh,https://selim.ovh,https://www.selim.ovh",
+    "MOCK_AI": "0"
+  }
+}

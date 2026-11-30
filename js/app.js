@@ -44,6 +44,7 @@
     code: '<path d="m8 8-4 4 4 4m8-8 4 4-4 4m-6 3 4-14"/>',
     file: '<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    chat: '<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>',
     award: '<circle cx="12" cy="9" r="6"/><path d="m8.5 13.8-1.5 7.2 5-2.8 5 2.8-1.5-7.2"/>',
   };
   const icon = (n, s = 18) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n]}</svg>`;
@@ -222,7 +223,7 @@
         <div><p class="cta-t">Vous recrutez en data, IA ou cloud ?</p><p class="cta-s">Mon CV résume mon parcours en une page, et mes ${PROJECTS.length} projets sont détaillés sur ce site.</p></div>
         <div class="cta-b"><a class="btn btn-light" href="${esc(P.cv)}" target="_blank" rel="noopener">${icon("download", 16)} Télécharger le CV</a><a class="btn btn-outline-light" href="#projets">Voir les projets ${icon("arrow", 15)}</a></div>
       </div>
-      <p class="foot st" style="--i:5">© ${new Date().getFullYear()} ${esc(P.name)} · ${esc(P.location)}</p>
+      <p class="foot st" style="--i:5">© ${new Date().getFullYear()} ${esc(P.name)} · ${esc(P.location)}${P.statusPage ? ` · <a class="svc-status" id="svc-status" href="${esc(P.statusPage)}" target="_blank" rel="noopener"><span class="sdot" hidden></span><span id="svc-status-txt">État des services</span></a>` : ""}</p>
     </section>`;
   }
 
@@ -404,6 +405,67 @@
     }, { passive: true });
   }
 
+  /* ---------------- Ask Selim (assistant IA, servi par ask.selim.ovh) ---------------- */
+  function renderAsk() {
+    if (!P.assistant) return;
+    document.body.insertAdjacentHTML("beforeend", `
+      <button class="ask-fab" data-ask aria-haspopup="dialog" aria-label="Une question ? Demandez à mon assistant IA" title="Une question ? Demandez à mon assistant IA">${icon("chat", 18)}<span>Une question ?</span></button>
+      <div class="askp" id="askp" hidden>
+        <div class="drawer-backdrop" data-ask-close></div>
+        <aside class="askp-panel" role="dialog" aria-modal="true" aria-labelledby="askp-title">
+          <div class="drawer-bar">
+            <span class="askp-title"><strong id="askp-title">Ask Selim</strong><span>Assistant IA · répond à partir de mon CV et de mes projets</span></span>
+            <button class="icon-btn" data-ask-close aria-label="Fermer">${icon("close", 18)}</button>
+          </div>
+          <iframe title="Ask Selim, l'assistant du portfolio"></iframe>
+        </aside>
+      </div>`);
+  }
+
+  let askReturn = null; // élément à refocaliser à la fermeture
+
+  function openAsk() {
+    const panel = $("#askp");
+    if (!panel || !panel.hidden) return;
+    askReturn = document.activeElement;
+    const frame = $("iframe", panel);
+    // Souris/clavier : le champ de saisie est prêt dès l'ouverture (pas sur mobile, pour ne pas sortir le clavier)
+    const focusFrame = () => matchMedia("(pointer:fine)").matches && panel.classList.contains("open") && frame.focus();
+    if (!frame.src) {
+      frame.addEventListener("load", focusFrame, { once: true });
+      frame.src = `${P.assistant}/?embed=1`;
+    }
+    panel.hidden = false;
+    document.body.classList.add("locked");
+    requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.add("open")));
+    setTimeout(focusFrame, 400);
+  }
+
+  function closeAsk() {
+    const panel = $("#askp");
+    if (!panel || panel.hidden) return;
+    panel.classList.remove("open");
+    if (!state.open) document.body.classList.remove("locked");
+    setTimeout(() => (panel.hidden = true), reduce ? 0 : 450);
+    askReturn?.focus?.({ preventScroll: true });
+  }
+
+  // Voyant « tous mes services sont en ligne » (pied de la page Contact), lu en direct sur la page de statut.
+  async function loadStatus() {
+    const el = $("#svc-status");
+    if (!el) return;
+    try {
+      const res = await fetch(`${P.statusPage}/api/status`, { cache: "no-store" });
+      const data = await res.json();
+      if (data.overall === "pending") return;
+      el.classList.toggle("down", data.overall === "down");
+      $("#svc-status-txt").textContent = data.overall === "down" ? `${data.down} service${data.down > 1 ? "s" : ""} en panne` : "Tous mes services sont en ligne";
+      $(".sdot", el).hidden = false;
+    } catch {
+      /* page de statut injoignable : le lien « État des services » reste tel quel */
+    }
+  }
+
   /* ---------------- Init ---------------- */
   function init() {
     renderSide();
@@ -411,6 +473,7 @@
     $$(".view").forEach((v) => (v.hidden = true));
     $(".drawer-bar .icon-btn").innerHTML = icon("close", 18);
     renderGrid(false);
+    renderAsk();
 
     // Photo absente → initiales
     const av = $(".avatar"), img = $("img", av);
@@ -420,9 +483,11 @@
 
     // Clics délégués
     document.addEventListener("click", (e) => {
-      const t = e.target.closest("[data-nav],[data-tab],[data-project],[data-close],[data-step],#copy-mail");
+      const t = e.target.closest("[data-nav],[data-tab],[data-project],[data-close],[data-step],[data-ask],[data-ask-close],#copy-mail");
       if (!t) return;
-      if (t.dataset.nav) location.hash = t.dataset.nav;
+      if (t.hasAttribute("data-ask")) openAsk();
+      else if (t.hasAttribute("data-ask-close")) closeAsk();
+      else if (t.dataset.nav) location.hash = t.dataset.nav;
       else if (t.dataset.tab) setFilter(t.dataset.tab);
       else if (t.dataset.project) location.hash = `${state.view}/${t.dataset.project}`;
       else if (t.hasAttribute("data-close")) location.hash = state.view;
@@ -438,10 +503,16 @@
 
     // Clavier : Échap ferme, ←/→ change de projet
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !$("#askp")?.hidden) return closeAsk();
       if (!state.open) return;
       if (e.key === "Escape") location.hash = state.view;
       if (e.key === "ArrowRight") stepProject(1);
       if (e.key === "ArrowLeft") stepProject(-1);
+    });
+
+    // Échap pressé dans l'iframe de l'assistant (le focus y est, la page ne reçoit pas la touche)
+    addEventListener("message", (e) => {
+      if (e.data === "ask:close" && P.assistant && e.origin === new URL(P.assistant).origin) closeAsk();
     });
 
     addEventListener("hashchange", route);
@@ -455,6 +526,7 @@
     if (state.view === "presentation") countUp();
     startRotator();
     spotlight();
+    loadStatus();
     requestAnimationFrame(moveAllPills);
   }
 
