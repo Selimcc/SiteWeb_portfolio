@@ -2,6 +2,7 @@
 // Gratuit : sur le plan Free, l'envoi est autorisé vers les adresses de destination vérifiées
 // dans Email Routing (ici le Gmail de Selim, qui reçoit aussi contact@selim.ovh).
 import { EmailMessage } from "cloudflare:email";
+import { esc } from "./util.js";
 
 const enc = new TextEncoder();
 
@@ -41,7 +42,6 @@ function mime({ from, fromName, to, subject, text, html }) {
   ].join("\r\n");
 }
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // Mise en page commune des mails : sobre, lisible dans Gmail sur mobile.
 export function layout(title, lines, footerUrl) {

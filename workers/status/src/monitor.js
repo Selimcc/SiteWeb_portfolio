@@ -1,7 +1,10 @@
 // Durable Object (stockage SQLite, inclus dans le plan Free) : état courant de chaque service,
-// statistiques par jour et incidents. Une seule instance (« main ») suffit.
+// statistiques par jour, incidents, et le détail des dernières 48 h (chaque passage et chaque
+// vérification) pour le tracé et les courbes de temps de réponse. Une seule instance (« main »).
 import { DurableObject } from "cloudflare:workers";
-import { FAILS_BEFORE_ALERT } from "./services.js";
+import { FAILS_BEFORE_ALERT, SERVICES } from "./services.js";
+
+const HTTP = new Set(SERVICES.filter((s) => !s.type || s.type === "http").map((s) => s.id));
 
 const DAY = 86400000;
 const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
@@ -19,6 +22,9 @@ export class Monitor extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS incidents (
       n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, start INTEGER NOT NULL, end INTEGER, detail TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS runs (ts INTEGER PRIMARY KEY, up INTEGER NOT NULL, total INTEGER NOT NULL, ms INTEGER)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS checks (
+      id TEXT NOT NULL, ts INTEGER NOT NULL, ok INTEGER NOT NULL, ms INTEGER, PRIMARY KEY (id, ts))`);
   }
 
   meta(keys) {
@@ -77,16 +83,29 @@ export class Monitor extends DurableObject {
          ON CONFLICT(id, day) DO UPDATE SET total = total + 1, up = up + excluded.up, ms = ms + excluded.ms`,
         r.id, day, r.ok ? 1 : 0, r.ok ? Math.round(r.ms ?? 0) : 0,
       );
+      this.sql.exec("INSERT OR REPLACE INTO checks (id, ts, ok, ms) VALUES (?, ?, ?, ?)", r.id, now, r.ok ? 1 : 0, r.ms == null ? null : Math.round(r.ms));
     }
+    // Un passage = une pulsation du tracé : nombre de services joignables et temps de réponse moyen (sites seulement).
+    const web = results.filter((r) => r.ok && HTTP.has(r.id) && r.ms != null);
+    const ms = web.length ? Math.round(web.reduce((a, r) => a + r.ms, 0) / web.length) : null;
+    this.sql.exec("INSERT OR REPLACE INTO runs (ts, up, total, ms) VALUES (?, ?, ?, ?)", now, results.filter((r) => r.ok).length, results.length, ms);
     return events;
   }
 
-  snapshot(now, days = 30) {
+  snapshot(now, days = 90) {
     const from = dayOf(now - (days - 1) * DAY);
+    const since = now - DAY;
     return {
       state: this.sql.exec("SELECT * FROM state").toArray(),
       daily: this.sql.exec("SELECT id, day, total, up, ms FROM daily WHERE day >= ?", from).toArray(),
-      incidents: this.sql.exec("SELECT * FROM incidents ORDER BY n DESC LIMIT 8").toArray(),
+      incidents: this.sql.exec("SELECT * FROM incidents ORDER BY n DESC LIMIT 10").toArray(),
+      started: this.sql.exec("SELECT MIN(day) AS d FROM daily").toArray()[0]?.d ?? null,
+      runs: this.sql.exec("SELECT ts, up, total, ms FROM runs WHERE ts >= ? ORDER BY ts", since).toArray(),
+      // Dernières 24 h par tranches de 30 minutes : temps de réponse moyen et échecs
+      spark: this.sql.exec(
+        "SELECT id, (ts - ?) / 1800000 AS b, AVG(CASE WHEN ok = 1 THEN ms END) AS ms, SUM(ok) AS up, COUNT(*) AS n FROM checks WHERE ts >= ? GROUP BY id, b",
+        since, since,
+      ).toArray(),
     };
   }
 
@@ -102,5 +121,7 @@ export class Monitor extends DurableObject {
   prune(now) {
     this.sql.exec("DELETE FROM daily WHERE day < ?", dayOf(now - 120 * DAY));
     this.sql.exec("DELETE FROM incidents WHERE end IS NOT NULL AND start < ?", now - 365 * DAY);
+    this.sql.exec("DELETE FROM runs WHERE ts < ?", now - 2 * DAY);
+    this.sql.exec("DELETE FROM checks WHERE ts < ?", now - 2 * DAY);
   }
 }

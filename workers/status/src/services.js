@@ -3,6 +3,7 @@
 // Champs :
 //   id        identifiant unique (sert de clé dans la base, ne pas le changer après coup)
 //   name      nom affiché sur la page de statut et dans les mails
+//   desc      courte description affichée sous le nom
 //   group     groupe d'affichage
 //   url       adresse vérifiée (GET)
 //   expect    codes HTTP considérés comme « en ligne » (200 par défaut)
@@ -14,21 +15,21 @@
 
 export const SERVICES = [
   // Sites
-  { id: "portfolio", name: "Portfolio", group: "Sites", url: "https://www.selim.ovh/", contains: "Selim Jabnoun", link: "https://selim.ovh" },
-  { id: "apex", name: "Adresse selim.ovh", group: "Sites", url: "https://selim.ovh/", redirect: "manual", expect: [200, 301, 302, 307, 308] },
-  { id: "ask", name: "Ask Selim (assistant IA)", group: "Sites", url: "https://ask.selim.ovh/api/health", link: "https://ask.selim.ovh" },
+  { id: "portfolio", name: "Portfolio", desc: "Mon site, www.selim.ovh", group: "Sites", url: "https://www.selim.ovh/", contains: "Selim Jabnoun", link: "https://selim.ovh" },
+  { id: "apex", name: "Adresse selim.ovh", desc: "Redirection vers www.selim.ovh", group: "Sites", url: "https://selim.ovh/", redirect: "manual", expect: [200, 301, 302, 307, 308] },
+  { id: "ask", name: "Ask Selim", desc: "L'assistant IA du portfolio", group: "Sites", url: "https://ask.selim.ovh/api/health", link: "https://ask.selim.ovh" },
 
   // Applications
-  { id: "shred", name: "Shred", group: "Applications", url: "https://shred.shredded.workers.dev/api/version", version: "version", link: "https://shred.shredded.workers.dev" },
-  { id: "shred-mcp", name: "Shred · serveur MCP (OAuth)", group: "Applications", url: "https://shred.shredded.workers.dev/api/mcp", expect: [401] },
-  { id: "neonpad", name: "NeonPad", group: "Applications", url: "https://selimcc.github.io/NeonPad/", link: "https://selimcc.github.io/NeonPad/" },
+  { id: "shred", name: "Shred", desc: "Suivi des séances et des repas", group: "Applications", url: "https://shred.shredded.workers.dev/api/version", version: "version", link: "https://shred.shredded.workers.dev" },
+  { id: "shred-mcp", name: "Serveur MCP de Shred", desc: "Accès des assistants IA, protégé par OAuth", group: "Applications", url: "https://shred.shredded.workers.dev/api/mcp", expect: [401] },
+  { id: "neonpad", name: "NeonPad", desc: "Boîte à rythmes jouable à la manette", group: "Applications", url: "https://selimcc.github.io/NeonPad/", link: "https://selimcc.github.io/NeonPad/" },
 
   // Musique
-  { id: "miles", name: "Miles · page artiste", group: "Musique", url: "https://miles.moxi.fan/", link: "https://miles.moxi.fan" },
+  { id: "miles", name: "Miles", desc: "Ma page d'artiste DJ", group: "Musique", url: "https://miles.moxi.fan/", link: "https://miles.moxi.fan" },
 
   // Infrastructure
-  { id: "mail", name: "Messagerie contact@selim.ovh", group: "Infrastructure", type: "dns-mx", domain: "selim.ovh" },
-  { id: "domain", name: "Nom de domaine selim.ovh", group: "Infrastructure", type: "domain", domain: "selim.ovh", rdap: "https://rdap.nic.ovh/domain/selim.ovh" },
+  { id: "mail", name: "Messagerie contact@selim.ovh", desc: "Mails reçus via Cloudflare Email Routing", group: "Infrastructure", type: "dns-mx", domain: "selim.ovh" },
+  { id: "domain", name: "Nom de domaine selim.ovh", desc: "Enregistré chez OVHcloud", group: "Infrastructure", type: "domain", domain: "selim.ovh", rdap: "https://rdap.nic.ovh/domain/selim.ovh" },
 ];
 
 // Rappels avant expiration du domaine (en jours).

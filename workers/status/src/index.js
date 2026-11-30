@@ -4,7 +4,8 @@ import { Monitor } from "./monitor.js";
 import { SERVICES, DOMAIN_REMINDERS } from "./services.js";
 import { runCheck } from "./checks.js";
 import { sendMail, layout, esc } from "./mail.js";
-import { summarize, renderPage, FAVICON } from "./page.js";
+import { summarize, renderPage, favicon, SCRIPT } from "./page.js";
+import inter from "./fonts/inter.woff2"; // police du portfolio, servie par le Worker (la page ne dépend d'aucun autre site)
 
 export { Monitor };
 
@@ -145,6 +146,16 @@ async function status(env, now) {
   return summarize(await monitor(env).snapshot(now), now);
 }
 
+// Empreinte du script de la page pour la CSP (calculée une fois par instance).
+let scriptHash;
+async function scriptCsp() {
+  if (!scriptHash) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(SCRIPT));
+    scriptHash = btoa(String.fromCharCode(...new Uint8Array(digest)));
+  }
+  return `'sha256-${scriptHash}'`;
+}
+
 const json = (data, headers = {}) =>
   new Response(JSON.stringify(data), { headers: { "content-type": "application/json; charset=utf-8", ...headers } });
 
@@ -159,7 +170,12 @@ export default {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Méthode non autorisée", { status: 405 });
 
     if (url.pathname === "/api/health") return json({ ok: true });
-    if (url.pathname === "/favicon.svg") return new Response(FAVICON, { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
+    if (url.pathname === "/favicon.svg") {
+      return new Response(favicon(url.searchParams.get("s")), { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
+    }
+    if (url.pathname === "/inter.woff2") {
+      return new Response(inter, { headers: { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable", "access-control-allow-origin": "*" } });
+    }
     if (url.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n", { headers: { "content-type": "text/plain" } });
 
     if (url.pathname === "/api/status") {
@@ -172,13 +188,13 @@ export default {
       const key = new Request(url.origin + "/", { method: "GET" });
       const hit = await cache.match(key);
       if (hit) return hit;
-      const res = new Response(renderPage(await status(env, now)), {
+      const res = new Response(renderPage(await status(env, now), now, SCRIPT), {
         headers: {
           "content-type": "text/html; charset=utf-8",
           "cache-control": "public, max-age=60",
           "x-content-type-options": "nosniff",
           "referrer-policy": "strict-origin-when-cross-origin",
-          "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          "content-security-policy": `default-src 'none'; script-src ${await scriptCsp()}; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
         },
       });
       ctx.waitUntil(cache.put(key, res.clone()));

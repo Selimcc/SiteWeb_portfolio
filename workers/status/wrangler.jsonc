@@ -4,6 +4,8 @@
   "main": "src/index.js",
   "compatibility_date": "2026-10-01",
   "observability": { "enabled": true },
+  // La police Inter est importée comme donnée binaire et servie sur /inter.woff2.
+  "rules": [{ "type": "Data", "globs": ["**/*.woff2"], "fallthrough": true }],
 
   // Page publique sur status.selim.ovh (le DNS et le certificat sont créés au déploiement).
   "workers_dev": true,
