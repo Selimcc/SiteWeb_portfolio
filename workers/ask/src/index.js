@@ -2,6 +2,8 @@
 //   GET  /            page de discussion (aussi intégrée au portfolio via ?embed=1)
 //   POST /api/ask     { question, history } → réponse en streaming (text/event-stream)
 //   GET  /api/health  état de l'index (utilisé par le monitor)
+// Une nouvelle route doit aussi être ajoutée à la règle WAF « pages et méthodes connues » de la zone
+// selim.ovh (Security → Security rules), sinon Cloudflare la bloque avant le Worker.
 import { Assistant } from "./assistant.js";
 import { renderPage } from "./page.js";
 import { checkPass, makePass, turnstileOn, verifyToken } from "./turnstile.js";

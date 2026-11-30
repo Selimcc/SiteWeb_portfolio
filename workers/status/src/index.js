@@ -164,6 +164,8 @@ export default {
     ctx.waitUntil(runAll(env, event.scheduledTime).catch((e) => console.error("Échec du cycle de vérification :", e)));
   },
 
+  // Une nouvelle route doit aussi être ajoutée à la règle WAF « pages et méthodes connues » de la zone
+  // selim.ovh (Security → Security rules), sinon Cloudflare la bloque avant le Worker.
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const now = Date.now();
