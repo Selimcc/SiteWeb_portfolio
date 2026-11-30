@@ -25,9 +25,10 @@
     // Mistral Small 3.1 (bon en français) ; les suivants servent de secours.
     "MODELS": "@cf/mistralai/mistral-small-3.1-24b-instruct,@cf/google/gemma-4-26b-a4b-it,@cf/meta/llama-3.1-8b-instruct-fp8",
     "EMBED_MODEL": "@cf/baai/bge-m3",
-    // Modération des questions avant toute génération (garde-fou, voir src/guard.js).
+    // Garde-fous (voir src/guard.js) : modération de chaque question, puis routage par catégorie.
     "GUARD_MODEL": "@cf/meta/llama-guard-3-8b",
-    // ~90 neurones par question (Mistral + Llama Guard) : 100 questions/jour restent sous les 10 000 neurones gratuits.
+    "ROUTER_MODEL": "@cf/mistralai/mistral-small-3.1-24b-instruct",
+    // ~90 neurones par question professionnelle, ~40 hors sujet : 100 questions/jour restent sous les 10 000 neurones gratuits.
     "DAILY_LIMIT": "100",
     "IP_DAILY_LIMIT": "40",
     "ALLOWED_ORIGINS": "https://ask.selim.ovh,https://selim.ovh,https://www.selim.ovh",

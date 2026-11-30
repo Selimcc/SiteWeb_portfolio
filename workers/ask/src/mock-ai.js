@@ -22,8 +22,8 @@ export const mockAI = {
     const ctx = input.messages[0].content.split("CONTEXTE :")[1] || "";
     const titles = [...ctx.matchAll(/\[\d+\] ([^.]+)\./g)].map((m) => m[1]).slice(0, 3);
     const q = input.messages.at(-1).content;
-    const tag = /capitale|recette|météo/i.test(q) ? "[HORS_SUJET]\n" : /plat|animal/i.test(q) ? "[DECALE]\n" : "[PRO]\n";
-    const words = `${tag}(réponse simulée) Selim a une expérience pertinente. Fiches utilisées : ${titles.join(" ; ")}. Une phrase de trop.`.split(" ");
+    if (!input.stream) return { response: /capitale|recette|météo/i.test(q) ? "HORS_SUJET" : /plat|animal/i.test(q) ? "DECALE" : "PRO" }; // routeur
+    const words = `(réponse simulée) Selim a une expérience pertinente. Fiches utilisées : ${titles.join(" ; ")}. Une phrase de trop.`.split(" ");
     const enc = new TextEncoder();
     return new ReadableStream({
       async start(controller) {

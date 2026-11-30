@@ -101,7 +101,7 @@ ${embed ? "" : `<header><a class="brand" href="https://selim.ovh"><span class="l
     add("me", "<p>" + esc(text) + "</p>");
     q.value = ""; grow();
     const bot = add("bot typing", "");
-    let answer = "", sources = [], cat = "PRO";
+    let answer = "", sources = [];
     try {
       const res = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: text, history }) });
       if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
@@ -117,7 +117,6 @@ ${embed ? "" : `<header><a class="brand" href="https://selim.ovh"><span class="l
           if (!chunk.startsWith("data:")) continue;
           const ev = JSON.parse(chunk.slice(5));
           if (ev.sources) sources = ev.sources;
-          if (ev.done) cat = ev.cat || "PRO";
           if (ev.t) { answer += ev.t; bot.innerHTML = md(answer); log.scrollTop = log.scrollHeight; }
           if (ev.error) { bot.className = "msg err"; bot.innerHTML = md(ev.error); }
         }
@@ -125,7 +124,7 @@ ${embed ? "" : `<header><a class="brand" href="https://selim.ovh"><span class="l
       bot.classList.remove("typing");
       if (answer) {
         if (sources.length) bot.insertAdjacentHTML("beforeend", '<p class="src">Sources : ' + sources.map(esc).join(" · ") + "</p>");
-        history.push({ role: "user", content: text }, { role: "assistant", content: answer, cat });
+        history.push({ role: "user", content: text }, { role: "assistant", content: answer });
         history.splice(0, Math.max(0, history.length - 6));
       }
     } catch (e) {
