@@ -284,22 +284,20 @@ export class Assistant extends DurableObject {
           .map((m) => ({ role: m.role, content: m.content.slice(0, 800) }));
         const previous = past.filter((m) => m.role === "user").at(-1)?.content;
 
-        // Modération et recherche avant la génération (~150 ms) ; le routage tourne en parallèle
-        // de la génération et ne la retarde pas.
+        // Seule la recherche (~100 ms) précède la génération. La modération et le routage tournent en
+        // parallèle : aucun texte n'est envoyé avant le verdict de la modération, et le routage décide
+        // ensuite des sources affichées et des limites de longueur.
         const t0 = Date.now();
         const timing = {};
         const timed = (name, p) => p.finally(() => (timing[name] = Date.now() - t0));
         const routing = timed("router", withTimeout(this.classify(question, previous), 9000, "PRO"));
-        const [verdict, { picked, sources }] = await Promise.all([
-          timed("guard", withTimeout(this.moderate(question), 2500, { safe: true, categories: [] })),
-          timed("search", this.retrieve(question)),
-        ]);
-        if (!verdict.safe) {
+        const guard = timed("guard", withTimeout(this.moderate(question), 2500, { safe: true, categories: [] }));
+        const { picked, sources } = await timed("search", this.retrieve(question));
+        const refuse = async (verdict) => {
           console.log(JSON.stringify({ cat: "BLOQUÉ", guard: verdict.categories }));
           await send({ t: BLOCKED_ANSWER });
           await send({ done: true, cat: "REFUS" });
-          return;
-        }
+        };
 
         const context = picked.map((c, i) => `[${i + 1}] ${c.text}`).join("\n\n");
         const today = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" }).format(new Date());
@@ -307,12 +305,20 @@ export class Assistant extends DurableObject {
 
         const filter = new AnswerFilter("PRO");
         routing.then((c) => filter.setCategory(c));
+        let verdict = null;
         await this.generate(messages, async (t) => {
+          verdict ??= await guard; // en pratique déjà connu quand le premier mot arrive
+          if (!verdict.safe) return true;
           timing.first ??= Date.now() - t0;
           const r = filter.push(t);
           if (r.text) await send({ t: r.text });
           return r.stop;
         });
+        verdict ??= await guard;
+        if (!verdict.safe) {
+          await refuse(verdict);
+          return;
+        }
         const tail = filter.flush();
         if (tail.text) await send({ t: tail.text });
         const cat = await routing;
