@@ -104,8 +104,13 @@ ${key ? `<div class="ts" id="ts"></div>` : ""}
   // visiteur s'apprête à écrire. Le jeton accompagne la première question ; le serveur répond avec une
   // passe valable 30 minutes, envoyée avec les questions suivantes.
   const SITEKEY = "${key}";
+  const CHECKING = "Vérification anti-robot…";
+  const CLICK = "Cochez la case de vérification ci-dessous pour envoyer votre question.";
+  // Erreurs sans issue (clé ou domaine mal configurés, navigateur non pris en charge) ; pour les autres,
+  // Turnstile réessaie seul, parfois avec une case à cocher.
+  const FATAL = /^(10[2-6]|110[1245])/;
   let pass = null;
-  const ts = { id: null, token: null, running: false, wait: null, ready: null };
+  const ts = { id: null, token: null, running: false, interactive: false, wait: null, notify: null, ready: null };
   function tsLoad() {
     if (!SITEKEY) return Promise.resolve(false);
     return (ts.ready ||= new Promise((resolve) => {
@@ -115,10 +120,12 @@ ${key ? `<div class="ts" id="ts"></div>` : ""}
           ts.id = turnstile.render("#ts", {
             sitekey: SITEKEY, appearance: "interaction-only", size: "flexible", theme: "light",
             "refresh-expired": "manual", "response-field": false,
-            callback: (t) => { ts.running = false; if (ts.wait) ts.wait(t); else ts.token = t; },
+            callback: (t) => { ts.running = ts.interactive = false; if (ts.wait) ts.wait(t); else ts.token = t; },
             "expired-callback": () => { ts.token = null; },
-            "error-callback": () => { ts.running = false; if (ts.wait) ts.wait(null); return true; },
-            "timeout-callback": () => { ts.running = false; if (ts.wait) ts.wait(null); },
+            "before-interactive-callback": () => { ts.interactive = true; if (ts.notify) ts.notify(CLICK); },
+            "after-interactive-callback": () => { ts.interactive = false; if (ts.notify) ts.notify(CHECKING); },
+            "error-callback": (code) => { ts.running = false; if (FATAL.test(String(code)) && ts.wait) ts.wait(null); return true; },
+            "unsupported-callback": () => { if (ts.wait) ts.wait(null); },
           });
           resolve(true);
         } catch (e) { resolve(false); }
@@ -130,22 +137,25 @@ ${key ? `<div class="ts" id="ts"></div>` : ""}
       document.head.appendChild(s);
     }));
   }
-  async function tsToken() {
+  async function tsToken(notify) {
     if (!(await tsLoad())) return null;
     if (ts.token) { const t = ts.token; ts.token = null; return t; }
     if (!ts.running) { ts.running = true; turnstile.reset(ts.id); }
+    ts.notify = notify;
+    notify(ts.interactive ? CLICK : CHECKING);
     return new Promise((resolve) => {
-      const timer = setTimeout(() => done(null), 60000);
-      function done(t) { clearTimeout(timer); ts.wait = null; resolve(t); }
+      const timer = setTimeout(() => done(null), 90000);
+      function done(t) { clearTimeout(timer); ts.wait = ts.notify = null; resolve(t); }
       ts.wait = done;
     });
   }
-  async function post(text) {
+  async function post(text, notify) {
     const headers = { "content-type": "application/json" };
     if (pass) headers["x-ask-pass"] = pass;
     else if (SITEKEY) {
-      const token = await tsToken();
+      const token = await tsToken(notify);
       if (!token) return null;
+      notify("");
       headers["x-turnstile-token"] = token;
     }
     return fetch("/api/ask", { method: "POST", headers, body: JSON.stringify({ question: text, history }) });
@@ -163,10 +173,9 @@ ${key ? `<div class="ts" id="ts"></div>` : ""}
     const wait = (html) => { if (!answer) { bot.innerHTML = '<span class="wait">' + html + "</span>"; log.scrollTop = log.scrollHeight; } };
     const fail = (msg) => { bot.className = "msg err"; bot.innerHTML = md(msg); };
     try {
-      if (SITEKEY && !pass && !ts.token) wait("Vérification anti-robot…");
-      let res = await post(text);
+      let res = await post(text, wait);
       // Passe expirée ou nouvelle adresse IP (passage du Wi-Fi à la 4G…) : une nouvelle vérification
-      if (res && res.status === 403 && SITEKEY) { pass = null; res = await post(text); }
+      if (res && res.status === 403 && SITEKEY) { pass = null; res = await post(text, wait); }
       if (!res || res.status === 403) return fail("La vérification anti-robot n'a pas abouti. Réessayez dans un instant, ou écrivez directement à Selim : contact@selim.ovh");
       if (res.status === 429) return fail("Trop de requêtes en peu de temps. Patientez quelques secondes, puis réessayez.");
       if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
