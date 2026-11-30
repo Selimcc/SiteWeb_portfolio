@@ -305,9 +305,11 @@ export function renderPage(data, now, script) {
   const dayKeys = Array.from({ length: HISTORY }, (_, i) => isoDay(now - (HISTORY - 1 - i) * DAY));
   const wide = trace(data.runs, now, 3, 1000, 150);
   const narrow = trace(data.runs, now, 2, 600, 150);
-  const traceLabel = wide.count
-    ? `Les ${plural(wide.count, "dernière vérification", "dernières vérifications")} : ${wide.failed ? `${wide.failed} avec un service en échec` : "toutes réussies"}.`
-    : "Pas encore de vérification sur cette période.";
+  const traceLabel = !wide.count
+    ? "Pas encore de vérification sur cette période."
+    : wide.count === 1
+      ? `La dernière vérification ${wide.failed ? "a trouvé un service en échec" : "a réussi"}.`
+      : `Les ${wide.count} dernières vérifications : ${wide.failed ? `${wide.failed} avec un service en échec` : "toutes réussies"}.`;
   const n = data.services.length;
   const when = data.lastCheck
     ? ` Dernière vérification <span data-ago="${data.lastCheck}">${esc(ago(now - data.lastCheck))}</span>, prochaine <span data-until="${data.nextCheck}">dans ${Math.max(1, Math.ceil((data.nextCheck - now) / 60000))} min</span>.`

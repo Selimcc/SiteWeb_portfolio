@@ -30,7 +30,7 @@
     "ROUTER_MODEL": "@cf/mistralai/mistral-small-3.1-24b-instruct",
     // ~105 neurones par question (modération, routage, réponse) : 90 questions/jour restent sous les 10 000 neurones gratuits.
     "DAILY_LIMIT": "90",
-    "IP_DAILY_LIMIT": "40",
+    "IP_DAILY_LIMIT": "15",
     "ALLOWED_ORIGINS": "https://ask.selim.ovh,https://selim.ovh,https://www.selim.ovh",
     "MOCK_AI": "0"
   }
