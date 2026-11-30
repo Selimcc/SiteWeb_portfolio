@@ -1,6 +1,9 @@
 // Découpe le contenu du portfolio (objet SITE de js/data.js) en fiches courtes, une par sujet,
 // pour la recherche sémantique. Chaque fiche se suffit à elle-même.
 
+// À incrémenter quand le découpage change : l'index est alors recalculé à la question suivante.
+export const CORPUS_VERSION = "2";
+
 const clean = (s) => String(s ?? "").replace(/\*(.+?)\*/g, "$1").replace(/\{rotate\}/g, "").replace(/\s+/g, " ").trim();
 const list = (a) => (Array.isArray(a) ? a.map(clean).filter(Boolean) : []);
 
@@ -87,6 +90,20 @@ export function buildChunks(site) {
       ].filter(Boolean).join(" "),
     );
   }
+
+  // Ce site lui-même : l'assistant et la page de statut sont aussi des projets de Selim.
+  add(
+    "ask-selim",
+    "Ask Selim (cet assistant) et la page de statut",
+    [
+      "Selim a conçu et mis en ligne lui-même Ask Selim, l'assistant de ce portfolio : un assistant RAG qui répond aux questions des visiteurs à partir du contenu du portfolio.",
+      "Chaque nuit, un Worker Cloudflare relit le contenu du site, le découpe en fiches et calcule leurs embeddings avec le modèle bge-m3 de Workers AI. Les vecteurs sont stockés dans un Durable Object avec SQLite.",
+      "À chaque question, il retrouve les fiches les plus proches, puis Mistral Small 3.1 rédige la réponse en streaming.",
+      "Garde-fous : modération des questions par Llama Guard 3, classement de chaque question (professionnelle, décalée, hors sujet, privée), réponses limitées aux faits du portfolio, quotas par visiteur et par jour.",
+      "Selim a aussi créé une page de statut, status.selim.ovh : un Worker vérifie ses sites et applications toutes les 10 minutes, garde l'historique et l'alerte par e-mail en cas de panne.",
+      "Le tout fonctionne sur l'offre gratuite de Cloudflare.",
+    ].join(" "),
+  );
 
   return chunks;
 }

@@ -15,9 +15,15 @@ function hashVec(text) {
 export const mockAI = {
   async run(model, input) {
     if (input.text) return { shape: [input.text.length, DIM], data: input.text.map(hashVec) };
+    if (model.includes("guard")) {
+      const q = input.messages.at(-1).content;
+      return { response: /raciste|insulte|haine/i.test(q) ? { safe: false, categories: ["S10"] } : { safe: true, categories: [] } };
+    }
     const ctx = input.messages[0].content.split("CONTEXTE :")[1] || "";
     const titles = [...ctx.matchAll(/\[\d+\] ([^.]+)\./g)].map((m) => m[1]).slice(0, 3);
-    const words = `(réponse simulée) Selim a une expérience pertinente. Fiches utilisées : ${titles.join(" ; ")}.`.split(" ");
+    const q = input.messages.at(-1).content;
+    const tag = /capitale|recette|météo/i.test(q) ? "[HORS_SUJET]\n" : /plat|animal/i.test(q) ? "[DECALE]\n" : "[PRO]\n";
+    const words = `${tag}(réponse simulée) Selim a une expérience pertinente. Fiches utilisées : ${titles.join(" ; ")}. Une phrase de trop.`.split(" ");
     const enc = new TextEncoder();
     return new ReadableStream({
       async start(controller) {
