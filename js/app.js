@@ -50,13 +50,22 @@
   const icon = (n, s = 18) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n]}</svg>`;
 
   /* ---------------- Composants ---------------- */
-  const badge = (status) => `<span class="badge${isDone(status) ? " done" : ""}">${esc(status)}</span>`;
+  // Projets surveillés (champ live) : le badge suit l'état réel publié par la page de statut.
+  const liveState = {};
+  const LIVE_LABEL = { up: "En ligne", down: "Indisponible" };
+  const badge = (status, live) => {
+    const st = live && LIVE_LABEL[liveState[live]] ? liveState[live] : null;
+    const attrs = live ? ` data-live="${esc(live)}"${st ? ' title="Vérifié toutes les 10 minutes"' : ""}` : "";
+    return st
+      ? `<span class="badge live ${st}"${attrs}>${LIVE_LABEL[st]}</span>`
+      : `<span class="badge${isDone(status) ? " done" : ""}"${attrs}>${esc(status)}</span>`;
+  };
   const tags = (list, max) => `<div class="tags">${list.slice(0, max ?? list.length).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>`;
 
   const projectCard = (p, i) => `
     <button class="pcard st" style="--i:${i}" data-project="${esc(p.id)}">
       ${p.image ? `<div class="thumb"><img src="${esc(p.image)}" alt="" loading="lazy" decoding="async"></div>` : ""}
-      <div class="pc-top"><span>${esc(p.where)}</span>${badge(p.status)}</div>
+      <div class="pc-top"><span>${esc(p.where)}</span>${badge(p.status, p.live)}</div>
       <h3>${esc(p.title)}<span class="pc-go">${icon("arrow", 16)}</span></h3>
       <p>${rich(p.tagline)}</p>
       ${tags(p.stack, 3)}
@@ -234,7 +243,7 @@
     return `
       ${p.image ? `<div class="thumb"><img src="${esc(p.image)}" alt=""></div>` : ""}
       <div class="d-head">
-        <div class="pc-top"><span>${esc(p.where)}${p.year ? ` · ${esc(p.year)}` : ""}</span>${badge(p.status)}</div>
+        <div class="pc-top"><span>${esc(p.where)}${p.year ? ` · ${esc(p.year)}` : ""}</span>${badge(p.status, p.live)}</div>
         <h2 id="d-title">${esc(p.title)}</h2>
         <p>${rich(p.tagline)}</p>
       </div>
@@ -457,6 +466,14 @@
     try {
       const res = await fetch(`${P.statusPage}/api/status`, { cache: "no-store" });
       const data = await res.json();
+      for (const svc of data.services || []) liveState[svc.id] = svc.status;
+      $$("[data-live]").forEach((el) => {
+        const st = liveState[el.dataset.live];
+        if (!LIVE_LABEL[st]) return;
+        el.className = `badge live ${st}`;
+        el.textContent = LIVE_LABEL[st];
+        el.title = "Vérifié toutes les 10 minutes";
+      });
       if (data.overall === "pending") return;
       el.classList.toggle("down", data.overall === "down");
       $("#svc-status-txt").textContent = data.overall === "down" ? `${data.down} service${data.down > 1 ? "s" : ""} en panne` : "Tous mes services sont en ligne";

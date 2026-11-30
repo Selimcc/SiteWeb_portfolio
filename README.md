@@ -27,6 +27,7 @@ Everything lives in `js/data.js`:
 - **Links**: `links: { github: "https://…", demo: "https://…" }`.
 - **Image**: `image: "assets/projects/name.jpg"`.
 - **Featured project** on the home view: `person.now`.
+- **Live status**: `live: "<service id>"` makes the project badge follow its real state on status.selim.ovh (`workers/status/src/services.js`).
 - `*text*` is rendered in the accent color.
 - **Assistant button / status indicator**: `person.assistant` and `person.statusPage`. Remove a line to hide it.
 

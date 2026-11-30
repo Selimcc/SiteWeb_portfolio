@@ -312,7 +312,7 @@ window.SITE = {
       links: { github: "https://github.com/Selimcc/Pricer" }
     },
     {
-      id: "shred", cat: "apprentissage", status: "En ligne", year: "2026",
+      id: "shred", live: "shred", cat: "apprentissage", status: "En ligne", year: "2026",
       title: "Shred",
       where: "Projet personnel · PWA",
       tagline: "Une application installable pour suivre ses séances et ses repas, avec des rappels et un coach IA.",
@@ -412,7 +412,7 @@ window.SITE = {
 
     /* ---------- PASSION ---------- */
     {
-      id: "neonpad", cat: "fun", status: "En ligne", year: "2026",
+      id: "neonpad", live: "neonpad", cat: "fun", status: "En ligne", year: "2026",
       title: "NeonPad",
       where: "Projet personnel",
       tagline: "Une manette PS5, Xbox ou Switch devient une boîte à rythmes néon, directement dans le navigateur.",

@@ -153,6 +153,11 @@ a:hover .link .ico,.link:hover .ico,.pcard:hover .pc-more .ico{transform:transla
 .badge{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:550;white-space:nowrap;background:var(--tint);color:var(--accent)}
 .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .badge.done{background:#EAF6EE;color:#15803D}
+/* Badge en direct (projets surveillés sur status.selim.ovh) */
+.badge.live.up{background:#EAF6EE;color:#15803D}
+.badge.live.up::before{animation:live 2.2s ease-out infinite}
+.badge.live.down{background:#FDECEF;color:#BE123C}
+@keyframes live{0%{box-shadow:0 0 0 0 rgba(21,128,61,.5)}70%,100%{box-shadow:0 0 0 6px rgba(21,128,61,0)}}
 .pcard h3{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;font-size:17px;font-weight:650;letter-spacing:-.015em;color:var(--ink);line-height:1.35}
 .pc-go{color:#A0A9B8;margin-top:2px;transition:color .2s,transform .25s var(--ease)}
 .pcard:hover .pc-go{color:var(--accent);transform:translateX(3px)}
