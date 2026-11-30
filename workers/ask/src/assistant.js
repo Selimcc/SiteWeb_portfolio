@@ -283,7 +283,9 @@ export class Assistant extends DurableObject {
         const messages = [{ role: "system", content: systemPrompt(context, today) }, ...past, { role: "user", content: question }];
 
         const filter = new AnswerFilter();
+        let raw = "";
         await this.generate(messages, async (t) => {
+          if (raw.length < 60) raw += t;
           const r = filter.push(t);
           if (r.text) await send({ t: r.text });
           return r.stop;
@@ -291,7 +293,8 @@ export class Assistant extends DurableObject {
         const tail = filter.flush();
         if (tail.text) await send({ t: tail.text });
         if (filter.cat === "PRO" && sources.length) await send({ sources });
-        await send({ done: true, cat: filter.cat });
+        console.log(JSON.stringify({ cat: filter.cat, tagged: filter.tagged, start: raw.slice(0, 60) }));
+        await send({ done: true, cat: filter.cat, tagged: filter.tagged });
       } catch (e) {
         console.error("Ask Selim :", e?.message || e);
         await send({ error: "L'assistant est momentanément indisponible. Vous pouvez écrire directement à Selim : contact@selim.ovh." });
