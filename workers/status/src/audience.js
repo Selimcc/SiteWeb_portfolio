@@ -12,7 +12,9 @@ export const SITES = {
   "https://status.selim.ovh": "status",
 };
 
-export const EVENTS = new Set(["cv", "contact", "linkedin", "github", "assistant", "demo", "code", "question"]);
+// Actions mesurées, éventuellement précisées : « demo:shred » (démo du projet Shred), « question:pro »
+// (type de question posée à l'assistant).
+const EVENT = /^(cv|contact|linkedin|github|assistant|demo|code|question)(:[a-z0-9-]{1,40})?$/;
 
 const BOTS = /bot|crawl|spider|slurp|preview|headless|lighthouse|pagespeed|monitor|curl|wget|python|axios|node-fetch|go-http|java\/|okhttp/i;
 export const isBot = (ua) => !ua || BOTS.test(ua);
@@ -70,14 +72,23 @@ export function source(referrer, site) {
   return host.slice(0, 60);
 }
 
-const cleanPage = (p) =>
+// Rubrique consultée : « contact », ou « projets/shred » quand un projet est ouvert.
+const cleanRoute = (p) =>
   String(p ?? "")
     .toLowerCase()
     .replace(/^[#/]+/, "")
-    .replace(/[^a-z0-9/_-]/g, "")
-    .slice(0, 60);
+    .split("/")
+    .slice(0, 2)
+    .map((s) => s.replace(/[^a-z0-9-]/g, "").slice(0, 40))
+    .filter(Boolean)
+    .join("/");
 
-// Corps du beacon : { k: "view" | "more", r: referrer, p: rubrique (ou liste), e: actions }
+export const splitRoute = (route) => {
+  const [section, project] = route.split("/");
+  return { section, project: project || null };
+};
+
+// Corps du beacon : { k: "view" | "more", r: referrer, p: rubriques ouvertes, t: { rubrique: secondes }, e: actions }
 export function parseHit(text) {
   let b;
   try {
@@ -87,12 +98,17 @@ export function parseHit(text) {
   }
   if (!b || (b.k !== "view" && b.k !== "more")) return null;
   const list = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+  const pages = [...new Set(list(b.p).map(cleanRoute).filter(Boolean))].slice(0, 10);
+  const time = Object.entries(b.t && typeof b.t === "object" ? b.t : {})
+    .map(([route, s]) => [cleanRoute(route), Math.min(1800, Math.round(Number(s) || 0))])
+    .filter(([route, s]) => route && s > 0)
+    .slice(0, 10);
   return {
     kind: b.k,
     referrer: typeof b.r === "string" ? b.r.slice(0, 300) : "",
-    page: b.k === "view" ? cleanPage(Array.isArray(b.p) ? b.p[0] : b.p) || "accueil" : null,
-    pages: b.k === "more" ? [...new Set(list(b.p).map(cleanPage).filter(Boolean))].slice(0, 10) : [],
-    events: list(b.e).filter((e) => EVENTS.has(e)).slice(0, 10),
+    pages: b.k === "view" && !pages.length ? ["accueil"] : pages,
+    time,
+    events: list(b.e).filter((e) => typeof e === "string" && EVENT.test(e)).slice(0, 10),
   };
 }
 

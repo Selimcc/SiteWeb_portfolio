@@ -1,90 +1,232 @@
-// Espace privé de la page de statut : connexion par code e-mail, puis la fréquentation des sites.
-// Servi sur /app/stats.js et chargé seulement pour Selim (ou en ouvrant /#stats). Écrit comme une
-// chaîne : pas d'accent grave ni de « ${ » dans le code ci-dessous.
+// Page « Fréquentation » : connexion par code e-mail, puis tableau de bord par projet et par rubrique.
+// Servi sur /app/stats.js et chargé par /app/frequentation. Écrit comme une chaîne : pas d'accent grave
+// ni de « ${ » dans le code ci-dessous.
 export const STATS_JS = `(() => {
   "use strict";
   const $ = (s, el) => (el || document).querySelector(s);
   const NF = new Intl.NumberFormat("fr-FR");
+  const PCT = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 0 });
   const REGION = (() => { try { return new Intl.DisplayNames(["fr"], { type: "region" }); } catch (e) { return null; } })();
-  const DAYFMT = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+  const SHORT = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+  const LONG = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" });
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const plural = (n, one, many) => (n > 1 ? many : one);
+  const day = (iso, fmt) => (fmt || SHORT).format(new Date(iso + "T12:00:00Z")).replace(/^1 /, "1er ").replace(/ 1 /, " 1er ");
 
-  const SITE = { portfolio: "Portfolio", ask: "Ask Selim", status: "Page de statut" };
+  // Contenu du portfolio (js/data.js) : noms, catégories et ordre des projets
+  const SITE = window.SITE || {};
+  const PROJECTS = SITE.projects || [];
+  const META = Object.fromEntries(PROJECTS.map((p) => [p.id, p]));
+  const CATS = Object.fromEntries((SITE.categories || []).map((c) => [c.id, c.label]));
+  const SECTIONS = [["presentation", "Présentation"], ["projets", "Projets"], ["parcours", "Parcours"], ["competences", "Compétences"], ["contact", "Contact"]];
   const DEVICE = { desktop: "Ordinateur", mobile: "Mobile", tablet: "Tablette" };
-  const EVENT = {
+  const ACTION = {
     cv: "CV ouvert", contact: "Contact par e-mail", linkedin: "Profil LinkedIn", github: "Profil GitHub",
     assistant: "Assistant ouvert", demo: "Démo d’un projet", code: "Code d’un projet", question: "Question à l’assistant",
   };
-  const VIEW = { presentation: "Présentation", projets: "Projets", parcours: "Parcours", competences: "Compétences", contact: "Contact", accueil: "Accueil", application: "Application installée", panneau: "Panneau du portfolio" };
+  const QTYPE = { pro: "Parcours et projets", decale: "Questions décalées", horssujet: "Hors sujet", prive: "Vie privée", refus: "Refusées" };
+  const SPLIT = ["var(--bar)", "color-mix(in srgb, var(--bar) 55%, transparent)", "color-mix(in srgb, var(--bar) 28%, transparent)"];
+  const RANGES = [[1, "Aujourd’hui"], [7, "7 jours"], [30, "30 jours"], [90, "90 jours"]];
   const country = (c) => (!c || c === "XX" ? "Inconnu" : c === "T1" ? "Réseau Tor" : (REGION && REGION.of(c)) || c);
-  const page = (k) => {
-    const parts = k.split("/");
-    const name = VIEW[parts[0]] || (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) : "Accueil");
-    return parts[1] ? name + " › " + parts[1] : name;
-  };
   const city = (k) => { const i = k.indexOf("|"); return k.slice(i + 1) + ", " + country(k.slice(0, i)); };
-  const RANGES = [[1, "Aujourd’hui"], [7, "7 jours"], [30, "30 jours"]];
+  const title = (id) => (META[id] && META[id].title) || id;
+  const duration = (s) => {
+    s = Math.round(s);
+    if (s < 60) return s + " s";
+    const m = Math.floor(s / 60), r = s % 60;
+    return m >= 60 ? Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") : m + " min" + (r ? " " + String(r).padStart(2, "0") : "");
+  };
+
   let range = 7;
   try { range = Number(localStorage.getItem("statut-periode")) || 7; } catch (e) {}
+  let data = null;
+  const expanded = new Set();
 
-  const style = document.createElement("style");
-  style.textContent = [
-    ".aud-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}",
-    ".aud-tabs{display:inline-flex;padding:3px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}",
-    ".aud-tabs button{all:unset;cursor:pointer;font-size:13px;font-weight:550;padding:6px 12px;border-radius:999px;color:var(--muted);transition:background .2s,color .2s}",
-    ".aud-tabs button[aria-pressed=true]{background:var(--ink);color:#fff}",
-    ".aud-tabs button:focus-visible,.aud-link:focus-visible,.aud-btn:focus-visible{outline:2px solid var(--signal);outline-offset:2px}",
-    ".aud-link{all:unset;cursor:pointer;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}",
-    ".aud-main{padding:22px 24px}",
-    ".aud-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}",
-    ".aud-figs div{display:flex;flex-direction:column-reverse;gap:2px}",
-    ".aud-figs dd{font-size:clamp(26px,3.4vw,32px);font-weight:650;letter-spacing:-.03em;line-height:1.1}",
-    ".aud-figs dt{font-size:13px;color:var(--muted)}",
-    ".aud-chart{display:flex;align-items:flex-end;gap:3px;height:104px;margin-top:24px}",
-    ".aud-chart span{flex:1;height:100%;display:flex;align-items:flex-end;border-radius:4px;background:color-mix(in srgb,var(--faint) 40%,transparent)}",
-    ".aud-chart i{display:block;width:100%;border-radius:4px;background:var(--navy);min-height:0}",
-    ".aud-chart span:hover i{background:var(--signal)}",
-    ".aud-axis{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:var(--muted)}",
-    ".aud-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-top:14px}",
-    ".aud-card{padding:18px 20px}",
-    ".aud-card h3{font-size:14px;font-weight:620;margin-bottom:10px}",
-    ".aud-card ol{list-style:none;padding:0;display:grid;gap:3px}",
-    ".aud-card li{position:relative;display:flex;justify-content:space-between;gap:12px;padding:6px 10px;font-size:14px;border-radius:8px;isolation:isolate}",
-    ".aud-card li i{position:absolute;inset:0 auto 0 0;z-index:-1;border-radius:8px;background:color-mix(in srgb,var(--signal) 24%,transparent)}",
-    ".aud-k{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-    ".aud-n{font-weight:600}",
-    ".aud-empty{font-size:14px;color:var(--muted)}",
-    ".aud-note{margin-top:12px;font-size:13px;color:var(--muted);padding-inline:4px}",
-    ".aud-login{padding:22px 24px;display:grid;gap:14px;justify-items:start}",
-    ".aud-login p{max-width:60ch;color:var(--muted)}",
-    ".aud-btn{all:unset;cursor:pointer;font-size:14.5px;font-weight:600;padding:10px 18px;border-radius:999px;background:var(--ink);color:#fff}",
-    ".aud-btn[disabled]{opacity:.6;cursor:default}",
-    ".aud-form{display:flex;gap:10px;flex-wrap:wrap}",
-    ".aud-form input{font:inherit;font-size:20px;font-weight:600;letter-spacing:.32em;width:9.5ch;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text)}",
-    ".aud-form input:focus{outline:2px solid var(--signal);outline-offset:1px}",
-    ".aud-msg{color:var(--bad);font-size:14px}",
-    "@media (prefers-color-scheme:dark){.aud-tabs button[aria-pressed=true]{background:var(--signal);color:var(--ink)}.aud-chart i{background:var(--signal)}.aud-chart span:hover i{background:#fff}.aud-btn{background:var(--signal);color:var(--ink)}}",
-    "@media (max-width:640px){.aud-figs{grid-template-columns:repeat(2,minmax(0,1fr))}.aud .aud-head{flex-direction:column;align-items:flex-start}}",
-  ].join("");
-  document.head.appendChild(style);
+  // ---------- Bandeau : période, chiffres clés, courbe ----------
 
-  const root = document.createElement("section");
-  root.className = "group aud";
-  root.id = "stats";
-  root.setAttribute("aria-labelledby", "aud-title");
-  // La page de statut se remplace à chaque vérification : on se replace en tête du contenu.
-  const mount = () => { const body = $("#live .body"); if (body && root.parentNode !== body) body.prepend(root); };
-  mount();
-
-  const header = (tools) => '<header class="aud-head"><h2 id="aud-title">Fréquentation</h2>' + (tools || "") + "</header>";
-
-  async function post(path, body) {
-    const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
-    let data = {};
-    try { data = await res.json(); } catch (e) {}
-    return { ok: res.ok, data };
+  function tabs() {
+    $("#tabs").innerHTML = RANGES.map((r) => '<button type="button" data-range="' + r[0] + '" aria-pressed="' + (r[0] === range) + '">' + r[1] + "</button>").join("");
   }
+
+  function delta(now, before) {
+    if (before == null || (!now && !before)) return "";
+    if (!before) return '<span class="delta up">nouveau</span>';
+    const r = (now - before) / before;
+    if (Math.abs(r) < 0.005) return '<span class="delta flat">stable</span>';
+    return '<span class="delta ' + (r > 0 ? "up" : "down") + '" title="' + NF.format(before) + ' sur la période précédente">' + (r > 0 ? "+" : "−") + PCT.format(Math.abs(r)) + "</span>";
+  }
+
+  function band(d) {
+    const k = d.kpis, p = d.prev || {};
+    // Point final sans doubler celui d'un mois abrégé (« 1er déc. »)
+    const dot = (t) => (t.endsWith(".") ? t : t + ".");
+    const span = "Du " + day(d.from) + " au " + day(d.to);
+    $("#lede").textContent = d.range === 1
+      ? "Aujourd’hui, heure par heure."
+      : d.prev
+        ? span + ", comparé aux " + d.range + " jours précédents."
+        : dot(span) + (d.since && d.since > d.from ? " Les mesures ont commencé le " + dot(day(d.since)) : "");
+    const item = (n, label, before) => "<div><dt>" + label + "</dt><dd>" + NF.format(n) + delta(n, before) + "</dd></div>";
+    $("#kpis").innerHTML =
+      item(k.visitors, plural(k.visitors, "visiteur", "visiteurs") + ", " + NF.format(k.views) + " " + plural(k.views, "visite", "visites"), p.visitors) +
+      item(k.projects, plural(k.projects, "projet consulté", "projets consultés"), p.projects) +
+      item(k.cv, plural(k.cv, "CV ouvert", "CV ouverts"), p.cv) +
+      item(k.contacts, plural(k.contacts, "prise de contact", "prises de contact") + ' <span class="nw">(e-mail, LinkedIn)</span>', p.contacts) +
+      item(k.questions, plural(k.questions, "question à l’assistant", "questions à l’assistant"), p.questions);
+
+    const pts = d.series;
+    const max = Math.max(1, ...pts.map((x) => x.views));
+    const chart = $("#chart");
+    chart.innerHTML = pts.map((x, i) => '<span data-i="' + i + '"><i style="height:' + (x.views ? Math.max(5, (x.views / max) * 100) : 0).toFixed(1) + '%"></i></span>').join("");
+    const total = pts.reduce((a, x) => a + x.views, 0);
+    chart.setAttribute("aria-label", NF.format(total) + " " + plural(total, "visite", "visites") + (d.range === 1 ? " aujourd’hui, heure par heure." : " sur " + d.range + " jours, jour par jour."));
+    $("#axis").innerHTML = "<span>" + esc(label(pts[0], d.range)) + "</span><span>" + (d.range === 1 ? "maintenant" : "aujourd’hui") + "</span>";
+  }
+
+  const label = (x, r) => (r === 1 ? Number(x.key) + " h" : day(x.key));
+
+  // Infobulle de la courbe (souris, toucher)
+  function tip(e) {
+    const bar = e.target.closest("#chart span");
+    const old = $(".tip");
+    $("#chart").querySelectorAll("span.on").forEach((s) => s.classList.remove("on"));
+    if (!bar || !data) { if (old) old.remove(); return; }
+    const x = data.series[Number(bar.dataset.i)];
+    bar.classList.add("on");
+    const text = "<b>" + esc(data.range === 1 ? "De " + Number(x.key) + " h à " + (Number(x.key) + 1) + " h" : day(x.key, LONG)) + "</b><br>" +
+      NF.format(x.views) + " " + plural(x.views, "visite", "visites") +
+      (x.visitors != null ? ", " + NF.format(x.visitors) + " " + plural(x.visitors, "visiteur", "visiteurs") : "");
+    const t = old || document.createElement("div");
+    t.className = "tip";
+    t.innerHTML = text;
+    if (!old) $(".chart-wrap").appendChild(t);
+    const box = $(".chart-wrap").getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    const half = t.offsetWidth / 2;
+    t.style.left = Math.min(box.width - half, Math.max(half, b.left - box.left + b.width / 2)) + "px";
+  }
+
+  // ---------- Contenu ----------
+
+  function rank(rows, fmt, limit) {
+    rows = (rows || []).slice(0, limit || 8);
+    if (!rows.length) return '<p class="dim">Rien sur cette période.</p>';
+    const max = Math.max(1, ...rows.map((r) => r.n));
+    return '<ol class="rank">' + rows.map((r) => '<li><span>' + esc(fmt ? fmt(r.key) : r.key) + "</span><span>" + NF.format(r.n) + '</span><i style="width:' + ((r.n / max) * 100).toFixed(1) + '%"></i></li>').join("") + "</ol>";
+  }
+
+  function mini(head, rows, fmt) {
+    rows = rows || [];
+    return '<div class="mini"><h3>' + head + "</h3>" + (rows.length
+      ? "<ol>" + rows.map((r) => "<li><span>" + esc(fmt ? fmt(r.key) : r.key) + "</span><span>" + NF.format(r.n) + "</span></li>").join("") + "</ol>"
+      : '<p class="dim">Rien à afficher.</p>') + "</div>";
+  }
+
+  function spark(series) {
+    if (!series || series.length < 2) return '<span class="dim">—</span>';
+    const max = Math.max(1, ...series);
+    const w = 104, h = 26;
+    const pts = series.map((v, i) => [((i / (series.length - 1)) * w).toFixed(1), (h - (v / max) * h + 1).toFixed(1)]);
+    const last = pts[pts.length - 1];
+    return '<svg class="spark" viewBox="0 0 104 28" aria-hidden="true"><path d="M' + pts.map((p) => p.join(" ")).join("L") + '"/><circle cx="' + last[0] + '" cy="' + last[1] + '" r="2.4"/></svg>';
+  }
+
+  const CHEVRON = '<svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function projects(d) {
+    const seen = d.projects.filter((p) => p.views || p.seconds || p.demo || p.code);
+    const ids = new Set(seen.map((p) => p.key));
+    const cold = PROJECTS.filter((p) => !p.hidden && !ids.has(p.id));
+    const max = Math.max(1, ...seen.map((p) => p.views));
+    const head = '<div class="prow phead" aria-hidden="true"><span>Projet</span><span>Consultations</span><span class="c-vis">Visiteurs</span><span class="c-time">Temps moyen</span>' +
+      '<span class="c-demo" title="Clics vers la démo">Démo</span><span class="c-code" title="Clics vers le code">Code</span><span class="c-trend">' + (d.range > 1 ? "Tendance" : "") + "</span><span></span></div>";
+    const rows = seen.map((p) => {
+      const m = META[p.key] || {};
+      const sub = m.where || CATS[m.cat] || "Projet retiré du portfolio";
+      const avg = p.views ? p.seconds / p.views : 0;
+      const open = expanded.has(p.key);
+      const times = (n) => (n > 1 ? NF.format(n) + " fois" : "une fois");
+      const summary = title(p.key) + " : " + p.views + " " + plural(p.views, "consultation", "consultations") + ", " + p.visitors + " " + plural(p.visitors, "visiteur", "visiteurs") +
+        (avg ? ", temps moyen " + duration(avg) : "") + (p.demo ? ", démo ouverte " + times(p.demo) : "") + (p.code ? ", code ouvert " + times(p.code) : "") + ".";
+      const brief = [["Visiteurs", NF.format(p.visitors)], ["Temps moyen", avg ? duration(avg) : ""], ["Démo ouverte", p.demo ? times(p.demo) : ""], ["Code ouvert", p.code ? times(p.code) : ""]]
+        .filter((r) => r[1]).map((r) => "<li" + (r[0] === "Visiteurs" ? ' class="xs"' : "") + "><span>" + r[0] + "</span><span>" + r[1] + "</span></li>").join("");
+      const cell = (n, cls) => '<span class="num ' + cls + '">' + (n ? NF.format(n) : '<span class="dim">—</span>') + "</span>";
+      return '<div class="pitem"><button type="button" class="prow" data-project="' + esc(p.key) + '" aria-expanded="' + open + '" aria-controls="pd-' + esc(p.key) + '" aria-label="' + esc(summary + " Afficher le détail.") + '">' +
+        '<span class="pname"><strong>' + esc(title(p.key)) + "</strong><span>" + esc(sub) + "</span></span>" +
+        '<span class="meter"><b>' + NF.format(p.views) + '</b><i><span style="width:' + ((p.views / max) * 100).toFixed(1) + '%"></span></i></span>' +
+        '<span class="num c-vis">' + NF.format(p.visitors) + "</span>" +
+        '<span class="c-time">' + (avg ? duration(avg) : '<span class="dim">—</span>') + "</span>" +
+        cell(p.demo, "c-demo") + cell(p.code, "c-code") +
+        '<span class="c-trend">' + (d.range > 1 ? spark(p.series) : "") + "</span>" + CHEVRON + "</button>" +
+        '<div class="pdetail" id="pd-' + esc(p.key) + '"' + (open ? "" : " hidden") + ">" +
+        '<div class="mini s-only"><h3>En bref</h3><ol>' + brief + "</ol></div>" +
+        mini("D’où viennent ses visiteurs", p.sources) + mini("Pays", p.countries, country) + mini("Appareils", p.devices, (k) => DEVICE[k] || k) +
+        '<p class="note">' + (p.seconds ? "Temps passé au total sur ce projet : " + duration(p.seconds) + ". " : "") +
+        (p.views > p.visitors && p.visitors ? "Certains visiteurs l’ont rouvert plusieurs fois." : "") + "</p></div></div>";
+    }).join("");
+    const coldList = cold.length
+      ? '<details class="cold"><summary>' + cold.length + " " + plural(cold.length, "projet pas encore consulté", "projets pas encore consultés") + " sur cette période</summary><ul>" +
+        cold.map((p) => "<li>" + esc(p.title) + "</li>").join("") + "</ul></details>"
+      : "";
+    return '<section class="block" aria-labelledby="h-projets"><header><h2 id="h-projets">Projets</h2><p>Clique sur un projet pour voir d’où viennent ses visiteurs.</p></header>' +
+      '<div class="panel">' + (seen.length ? head + rows : '<p class="empty">Aucun projet ouvert sur cette période.</p>') + coldList + "</div></section>";
+  }
+
+  function sections(d) {
+    const portfolio = d.sites.find((s) => s.key === "portfolio") || { visitors: 0 };
+    const by = Object.fromEntries(d.sections.map((s) => [s.key, s]));
+    const rows = SECTIONS.map(([key, name]) => {
+      const s = by[key] || { views: 0, visitors: 0, seconds: 0 };
+      const share = portfolio.visitors ? Math.min(1, s.visitors / portfolio.visitors) : 0;
+      return '<div class="srow"><span class="sname">' + name + '</span><span class="share"><i><span style="width:' + (share * 100).toFixed(1) + '%"></span></i><b>' + PCT.format(share) + "</b></span>" +
+        '<span class="num c-views">' + NF.format(s.views) + "</span><span>" + (s.views && s.seconds ? duration(s.seconds / s.views) : '<span class="dim">—</span>') + "</span></div>";
+    }).join("");
+    return '<section class="block" aria-labelledby="h-rubriques"><header><h2 id="h-rubriques">Ce qui est consulté</h2><p>Part des visiteurs du portfolio qui ont ouvert chaque rubrique.</p></header>' +
+      '<div class="panel"><div class="srow shead" aria-hidden="true"><span>Rubrique</span><span>Visiteurs qui l’ont vue</span><span class="c-views">Vues</span><span>Temps moyen</span></div>' + rows + "</div></section>";
+  }
+
+  function devices(d) {
+    const total = d.devices.reduce((a, r) => a + r.n, 0);
+    if (!total) return '<p class="dim">Rien sur cette période.</p>';
+    const parts = d.devices.slice(0, 3);
+    return '<div class="split">' + parts.map((r, i) => '<span style="width:' + ((r.n / total) * 100).toFixed(1) + "%;background:" + SPLIT[i] + '"></span>').join("") + "</div>" +
+      '<div class="legend">' + parts.map((r, i) => '<div><span><i style="background:' + SPLIT[i] + '"></i>' + esc(DEVICE[r.key] || r.key) + "</span><span>" + PCT.format(r.n / total) + "</span></div>").join("") + "</div>";
+  }
+
+  function audience(d) {
+    return '<section class="block" aria-labelledby="h-audience"><header><h2 id="h-audience">D’où viennent les visiteurs</h2><p>À l’arrivée sur chaque site.</p></header><div class="grid">' +
+      '<div class="panel card"><h3>Provenance</h3>' + rank(d.sources) + "</div>" +
+      '<div class="panel card"><h3>Pays</h3>' + rank(d.countries, country, 6) + "<h4>Villes</h4>" + rank(d.cities, city, 5) + "</div>" +
+      '<div class="panel card"><h3>Appareils</h3>' + devices(d) + "<h4>Systèmes</h4>" + rank(d.systems, null, 5) + "</div>" +
+      "</div></section>";
+  }
+
+  function actions(d) {
+    const ask = d.sites.find((s) => s.key === "ask") || { views: 0, visitors: 0 };
+    const questions = d.kpis.questions;
+    return '<section class="block" aria-labelledby="h-actions"><header><h2 id="h-actions">Actions et assistant</h2></header><div class="grid two">' +
+      '<div class="panel card"><h3>Actions des visiteurs</h3>' + rank(d.actions, (k) => ACTION[k] || k) + "</div>" +
+      '<div class="panel card"><h3>Ask Selim</h3><div class="pair"><div><p class="big">' + NF.format(ask.views) + "</p><p>" + plural(ask.views, "ouverture", "ouvertures") + " de l’assistant</p></div>" +
+      '<div><p class="big">' + NF.format(questions) + "</p><p>" + plural(questions, "question posée", "questions posées") + "</p></div></div>" +
+      "<h4>Types de questions</h4>" + rank(d.questionTypes, (k) => QTYPE[k] || k) + "</div>" +
+      "</div></section>";
+  }
+
+  function render(d) {
+    data = d;
+    document.body.classList.remove("locked");
+    document.body.classList.add("in");
+    tabs();
+    band(d);
+    $("#main").innerHTML = projects(d) + sections(d) + audience(d) + actions(d);
+    if (d.since) {
+      let p = $("#since");
+      if (!p) { p = document.createElement("p"); p.id = "since"; $("#foot").appendChild(p); }
+      p.textContent = "Mesures depuis le " + day(d.since, new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })) + ". Un visiteur revenu un autre jour compte une fois par jour.";
+    }
+  }
+
+  // ---------- Connexion ----------
 
   const ERRORS = {
     wait: "Un code vient d’être envoyé. Attends une minute avant d’en demander un autre.",
@@ -95,62 +237,26 @@ export const STATS_JS = `(() => {
   };
 
   function login(step, error) {
-    const msg = error ? '<p class="aud-msg" role="alert">' + esc(ERRORS[error] || "Une erreur est survenue. Réessaie.") + "</p>" : "";
-    root.innerHTML = header() + '<div class="panel aud-login">' + (step === "code"
-      ? '<p>Code envoyé à l’adresse des alertes. Il reste valable 10 minutes.</p>' +
-        '<form class="aud-form" id="aud-code"><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" aria-label="Code à 6 chiffres" required><button class="aud-btn">Se connecter</button></form>' +
-        msg + '<button class="aud-link" data-act="send">Renvoyer un code</button>'
-      : '<p>Espace privé : la fréquentation de tes sites. Pour l’ouvrir, reçois un code de connexion à l’adresse des alertes.</p>' +
-        '<button class="aud-btn" data-act="send">Recevoir un code</button>' + msg) + "</div>";
-    const input = $("input", root);
+    data = null;
+    document.body.classList.add("locked");
+    document.body.classList.remove("in");
+    $("#lede").textContent = "Espace privé : la fréquentation de tes sites, projet par projet.";
+    const msg = error ? '<p class="err" role="alert">' + esc(ERRORS[error] || "Une erreur est survenue. Réessaie.") + "</p>" : "";
+    $("#main").innerHTML = '<section class="block"><div class="panel login">' + (step === "code"
+      ? "<p>Code envoyé à l’adresse des alertes. Il reste valable 10 minutes.</p>" +
+        '<form class="code" id="code"><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" aria-label="Code à 6 chiffres" required><button class="btn">Se connecter</button></form>' +
+        msg + '<button type="button" class="link" data-act="send">Renvoyer un code</button>'
+      : "<p>Pour ouvrir cet espace, reçois un code de connexion à l’adresse des alertes.</p>" +
+        '<button type="button" class="btn" data-act="send">Recevoir un code</button>' + msg) + "</div></section>";
+    const input = $("#code input");
     if (input) input.focus();
   }
 
-  function figure(n, one, many) {
-    return "<div><dt>" + plural(n, one, many) + "</dt><dd>" + NF.format(n) + "</dd></div>";
-  }
-
-  function list(title, rows, label) {
-    rows = (rows || []).slice(0, 8);
-    const max = Math.max(1, ...rows.map((r) => r.n));
-    const body = rows.length
-      ? "<ol>" + rows.map((r) => '<li><span class="aud-k">' + esc(label ? label(r.key) : r.key) + '</span><span class="aud-n">' + NF.format(r.n) + '</span><i style="width:' + ((r.n / max) * 100).toFixed(1) + '%"></i></li>').join("") + "</ol>"
-      : '<p class="aud-empty">Rien sur cette période.</p>';
-    return '<section class="panel aud-card"><h3>' + title + "</h3>" + body + "</section>";
-  }
-
-  function chart(d) {
-    const pts = d.series;
-    if (!pts.length) return "";
-    const max = Math.max(1, ...pts.map((p) => p.views));
-    const label = (p) => (d.range === 1 ? p.key + " h" : DAYFMT.format(new Date(p.key + "T12:00:00Z")));
-    const bars = pts.map((p) => '<span title="' + esc(label(p) + " : " + p.views + " " + plural(p.views, "visite", "visites")) + '"><i style="height:' + (p.views ? Math.max(4, (p.views / max) * 100) : 0).toFixed(1) + '%"></i></span>').join("");
-    const total = pts.reduce((a, p) => a + p.views, 0);
-    return '<div class="aud-chart" role="img" aria-label="' + esc(NF.format(total) + " " + plural(total, "visite", "visites") + (d.range === 1 ? " aujourd’hui, heure par heure" : " sur " + d.range + " jours, jour par jour")) + '">' + bars + "</div>" +
-      '<div class="aud-axis" aria-hidden="true"><span>' + esc(label(pts[0])) + "</span><span>" + esc(d.range === 1 ? "maintenant" : "aujourd’hui") + "</span></div>";
-  }
-
-  function render(d) {
-    const tabs = '<div class="aud-tabs" role="group" aria-label="Période">' + RANGES.map((r) => '<button data-range="' + r[0] + '" aria-pressed="' + (r[0] === d.range) + '">' + r[1] + "</button>").join("") + "</div>";
-    const event = (k) => ((d.dims.event || []).find((x) => x.key === k) || { n: 0 }).n;
-    const sites = d.sites.map((s) => ({ key: s.key, n: s.views }));
-    root.innerHTML = header('<div class="aud-tools">' + tabs + '<button class="aud-link" data-act="logout">Se déconnecter</button></div>') +
-      '<div class="panel aud-main"><dl class="aud-figs">' +
-      figure(d.views, "visite", "visites") + figure(d.visitors, "visiteur", "visiteurs") +
-      figure(event("question"), "question à l’assistant", "questions à l’assistant") + figure(event("cv"), "CV ouvert", "CV ouverts") +
-      "</dl>" + chart(d) + "</div>" +
-      '<div class="aud-grid">' +
-      list("Sites", sites, (k) => SITE[k] || k) +
-      list("Pays", d.dims.country, country) +
-      list("Villes", d.dims.city, city) +
-      list("Provenance", d.dims.ref) +
-      list("Appareils", d.dims.device, (k) => DEVICE[k] || k) +
-      list("Systèmes", d.dims.os) +
-      list("Rubriques consultées", d.dims.page, page) +
-      list("Actions", d.dims.event, (k) => EVENT[k] || k) +
-      "</div>" +
-      '<p class="aud-note">Mesure sans cookie : seulement des totaux anonymes. Tes visites ne comptent pas tant que tu es connecté.' +
-      (d.range > 1 ? " Un visiteur revenu un autre jour compte une fois par jour." : "") + "</p>";
+  async function post(path, body) {
+    const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+    let out = {};
+    try { out = await res.json(); } catch (e) {}
+    return { ok: res.ok, data: out };
   }
 
   async function load() {
@@ -160,37 +266,53 @@ export const STATS_JS = `(() => {
       if (!res.ok) throw new Error("HTTP " + res.status);
       render(await res.json());
     } catch (e) {
-      if (!root.innerHTML) root.innerHTML = header() + '<div class="panel aud-login"><p>Fréquentation indisponible pour le moment.</p></div>';
+      if (!data) $("#lede").textContent = "Fréquentation indisponible pour le moment. Réessaie dans un instant.";
     }
   }
 
-  root.addEventListener("click", async (e) => {
+  // ---------- Interactions ----------
+
+  document.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
-    if (!b || !root.contains(b)) return;
+    if (!b) return;
     if (b.dataset.range) {
       range = Number(b.dataset.range);
       try { localStorage.setItem("statut-periode", String(range)); } catch (err) {}
+      tabs();
       load();
+    } else if (b.dataset.project) {
+      const id = b.dataset.project;
+      const open = b.getAttribute("aria-expanded") !== "true";
+      b.setAttribute("aria-expanded", String(open));
+      $("#pd-" + CSS.escape(id)).hidden = !open;
+      if (open) expanded.add(id); else expanded.delete(id);
     } else if (b.dataset.act === "send") {
       b.disabled = true;
       const r = await post("/app/api/login", { action: "send" });
       login(r.ok || r.data.error === "wait" ? "code" : "start", r.ok ? null : r.data.error || "mail");
-    } else if (b.dataset.act === "logout") {
+    } else if (b.id === "logout") {
       await post("/app/api/logout");
       login("start");
     }
   });
 
-  root.addEventListener("submit", async (e) => {
+  document.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const input = $("input", root);
-    const code = (input.value.match(/[0-9]/g) || []).join("");
+    const code = ($("#code input").value.match(/[0-9]/g) || []).join("");
     const r = await post("/app/api/login", { action: "verify", code });
     if (r.ok) load();
     else login("code", r.data.error || "wrong");
   });
 
-  document.addEventListener("statut:maj", () => { mount(); if ($(".aud-main", root)) load(); });
-  if (location.hash === "#stats") requestAnimationFrame(() => root.scrollIntoView({ block: "start" }));
+  const chart = $("#chart");
+  chart.addEventListener("pointermove", tip);
+  chart.addEventListener("pointerdown", tip);
+  chart.addEventListener("pointerleave", () => { const t = $(".tip"); if (t) t.remove(); chart.querySelectorAll("span.on").forEach((s) => s.classList.remove("on")); });
+
+  // Mise à jour toutes les deux minutes tant que la page est visible
+  setInterval(() => { if (!document.hidden && data) load(); }, 120000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && data) load(); });
+
+  tabs();
   load();
 })();`;

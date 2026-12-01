@@ -2,6 +2,7 @@
 // application, dans sa propre fenêtre, avec le nombre de services en panne sur son icône.
 // Tous ses fichiers sont sous /app/ (chemin autorisé par la règle WAF « pages et méthodes connues »).
 import { STATS_JS } from "./stats-client.js";
+import { DASHBOARD_HTML, DASHBOARD_CSP } from "./dashboard.js";
 import iconSvg from "./icons/icon.svg";
 import maskableSvg from "./icons/icon-maskable.svg";
 import icon192 from "./icons/icon-192.png";
@@ -23,6 +24,8 @@ const MANIFEST = JSON.stringify({
     { src: "/app/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
     { src: "/app/icon-maskable.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
   ],
+  // Clic droit sur l'icône de l'application : accès direct à la fréquentation
+  shortcuts: [{ name: "Fréquentation", short_name: "Fréquentation", url: "/app/frequentation", icons: [{ src: "/app/icon-192.png", sizes: "192x192", type: "image/png" }] }],
 });
 
 // Service worker, enregistré seulement par l'application installée : réseau d'abord, et hors connexion
@@ -59,6 +62,7 @@ const FILES = {
   "/app/manifest.webmanifest": [MANIFEST, "application/manifest+json", "public, max-age=3600"],
   "/app/sw.js": [SW, "text/javascript; charset=utf-8", "no-cache"],
   "/app/stats.js": [STATS_JS, "text/javascript; charset=utf-8", "no-cache"],
+  "/app/frequentation": [DASHBOARD_HTML, "text/html; charset=utf-8", "no-cache", { "content-security-policy": DASHBOARD_CSP, "referrer-policy": "same-origin" }],
   "/app/icon.svg": [iconSvg, "image/svg+xml", WEEK],
   "/app/icon-maskable.svg": [maskableSvg, "image/svg+xml", WEEK],
   "/app/icon-192.png": [icon192, "image/png", WEEK],
@@ -68,7 +72,7 @@ const FILES = {
 export function appFile(pathname) {
   const file = FILES[pathname];
   if (!file) return null;
-  const headers = { "content-type": file[1], "cache-control": file[2], "x-content-type-options": "nosniff" };
+  const headers = { "content-type": file[1], "cache-control": file[2], "x-content-type-options": "nosniff", ...(file[3] || {}) };
   if (pathname === "/app/sw.js") headers["service-worker-allowed"] = "/";
   return new Response(file[0], { headers });
 }

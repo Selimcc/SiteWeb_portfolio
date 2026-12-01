@@ -514,7 +514,7 @@ export const SCRIPT = `(() => {
         last = next;
         hide();
         tick();
-        document.dispatchEvent(new Event("statut:maj")); // l'espace privé se replace dans la nouvelle page
+        ownerLink();
       };
       if (document.startViewTransition && !reduce) document.startViewTransition(swap);
       else swap();
@@ -534,17 +534,22 @@ export const SCRIPT = `(() => {
     try { navigator.sendBeacon("/app/api/hit", JSON.stringify({ k: "view", r: document.referrer, p: app ? "application" : "accueil" })); } catch (e) {}
   }
 
-  // Espace privé (fréquentation) : chargé seulement pour Selim connecté, ou en ouvrant /#stats.
-  let privateLoaded = false;
-  function privateSpace() {
-    if (privateLoaded) return;
-    privateLoaded = true;
-    const s = document.createElement("script");
-    s.src = "/app/stats.js";
-    document.head.appendChild(s);
+  // Fréquentation (espace privé, /app/frequentation) : lien dans le menu pour Selim connecté ;
+  // l'ancienne adresse /#stats y mène aussi.
+  function ownerLink() {
+    if (!document.cookie.split("; ").includes("__Host-statut-ui=1")) return;
+    const links = $(".links");
+    if (!links || links.querySelector(".owner")) return;
+    const a = document.createElement("a");
+    a.href = "/app/frequentation";
+    a.className = "owner";
+    a.textContent = "Fréquentation";
+    links.insertBefore(a, links.querySelector(".offline-note"));
   }
-  if (document.cookie.split("; ").includes("__Host-statut-ui=1") || location.hash === "#stats") privateSpace();
-  addEventListener("hashchange", () => { if (location.hash === "#stats") privateSpace(); });
+  ownerLink();
+  const toStats = () => { if (location.hash === "#stats") location.replace("/app/frequentation"); };
+  toStats();
+  addEventListener("hashchange", toStats);
 })();`;
 
 
@@ -735,6 +740,7 @@ dd a{color:var(--navy);text-underline-offset:3px}
 @media (max-width:640px){
   .wrap{width:min(1040px,100% - 32px)}
   .links a:first-child{display:none}
+  .links:has(.owner) a:not(.owner){display:none}
   .v-wide{display:none}.v-narrow{display:block}
   .axis.v-narrow{display:flex}
   .trace{height:120px}

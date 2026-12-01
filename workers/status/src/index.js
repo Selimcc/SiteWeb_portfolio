@@ -195,16 +195,18 @@ async function api(req, env, url, now) {
     const hit = site && !isBot(ua) ? parseHit(await req.text()) : null;
     if (hit) {
       const cf = req.cf || {};
+      const view = hit.kind === "view";
       await m.hit({
         ...hit,
         site,
         ip: req.headers.get("cf-connecting-ip") || "",
         ua,
-        country: hit.kind === "view" ? cf.country || "XX" : null,
-        city: hit.kind === "view" && cf.city ? `${cf.country || "XX"}|${String(cf.city).slice(0, 60)}` : null,
-        ref: hit.kind === "view" ? source(hit.referrer, site) : null,
-        device: hit.kind === "view" ? device(ua) : null,
-        os: hit.kind === "view" ? os(ua) : null,
+        // pays, provenance et appareil servent aussi au détail par projet ; ville et système à l'arrivée seulement
+        country: cf.country || "XX",
+        ref: source(hit.referrer, site),
+        device: device(ua),
+        city: view && cf.city ? `${cf.country || "XX"}|${String(cf.city).slice(0, 60)}` : null,
+        os: view ? os(ua) : null,
         session: cookie(req, SESSION),
       }, now);
     }
@@ -241,7 +243,7 @@ async function api(req, env, url, now) {
   if (route === "stats" && req.method === "GET") {
     if (!(await m.sessionOk(cookie(req, SESSION), now))) return json({ error: "login" }, NO_STORE, 401);
     const asked = Number(url.searchParams.get("range"));
-    return json(await m.stats([1, 7, 30].includes(asked) ? asked : 7, now), NO_STORE);
+    return json(await m.stats([1, 7, 30, 90].includes(asked) ? asked : 7, now), NO_STORE);
   }
 
   return json({ error: "introuvable" }, NO_STORE, 404);

@@ -201,6 +201,7 @@ ${key ? `<div class="ts" id="ts"></div>` : ""}
           if (ev.sources) sources = ev.sources;
           if (ev.t) { answer += ev.t; bot.innerHTML = md(answer); log.scrollTop = log.scrollHeight; }
           if (ev.error) fail(ev.error);
+          if (ev.done && ev.cat) beacon({ k: "more", e: ["question:" + String(ev.cat).toLowerCase().replace(/[^a-z]/g, "")] });
         }
       }
       bot.classList.remove("typing");

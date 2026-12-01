@@ -416,38 +416,59 @@
   }
 
   /* ---------------- Mesure d'audience (sans cookie, totaux anonymes sur status.selim.ovh) ----------------
-     Une mesure au chargement (pays, provenance, appareil), puis, quand l'onglet passe en arrière-plan,
-     les rubriques et projets consultés et les actions (CV, contact, LinkedIn, GitHub, démos). Rien
-     n'est envoyé si le navigateur demande à ne pas être suivi. */
+     Une mesure à l'arrivée (pays, provenance, appareil), puis une à chaque rubrique ou projet ouvert,
+     avec le temps passé (onglet visible) sur le précédent, et une par action (CV, contact, LinkedIn,
+     GitHub, démo ou code d'un projet). Rien n'est envoyé si le navigateur demande à ne pas être suivi. */
   const audience = {
     url: P.statusPage ? `${P.statusPage}/app/api/hit` : null,
     off: navigator.webdriver || navigator.globalPrivacyControl === true || navigator.doNotTrack === "1",
-    pages: new Set(),
-    events: [],
+    route: null, // rubrique affichée : « contact », ou « projets/shred » quand un projet est ouvert
+    ms: 0,
+    since: document.visibilityState === "visible" ? performance.now() : null,
   };
   function beacon(data) {
     if (!audience.url || audience.off) return;
-    try { navigator.sendBeacon(audience.url, JSON.stringify(data)); } catch { /* mesure facultative */ }
+    try { navigator.sendBeacon(audience.url, JSON.stringify({ r: document.referrer, ...data })); } catch { /* mesure facultative */ }
+  }
+  // Secondes passées, onglet visible, sur la rubrique affichée depuis la dernière mesure
+  function spent() {
+    const now = performance.now();
+    const ms = audience.ms + (audience.since === null ? 0 : now - audience.since);
+    audience.ms = 0;
+    if (audience.since !== null) audience.since = now;
+    const s = Math.round(ms / 1000);
+    return audience.route && s > 0 ? { [audience.route]: s } : {};
   }
   function trackPage() {
-    audience.pages.add(state.open ? `${state.view}/${state.open}` : state.view);
+    const route = state.open ? `${state.view}/${state.open}` : state.view;
+    if (route === audience.route) return;
+    const arrival = audience.route === null;
+    const t = spent();
+    audience.route = route;
+    beacon(arrival ? { k: "view", p: route } : { k: "more", p: route, t });
   }
-  function flushAudience() {
-    if (!audience.pages.size && !audience.events.length) return;
-    beacon({ k: "more", p: [...audience.pages], e: audience.events.splice(0) });
-    audience.pages.clear();
+  function trackHidden() {
+    if (document.visibilityState === "visible") {
+      if (audience.since === null) audience.since = performance.now();
+      return;
+    }
+    if (audience.since === null) return;
+    const t = spent();
+    audience.since = null;
+    if (Object.keys(t).length) beacon({ k: "more", t });
   }
   function trackClick(e) {
     const a = e.target.closest("a[href], [data-ask], #copy-mail");
     if (!a) return;
     const href = a.getAttribute("href") || "";
-    const ev = a.dataset.ev
+    let ev = a.dataset.ev
       || (a.hasAttribute("data-ask") ? "assistant"
       : a.id === "copy-mail" || href.startsWith("mailto:") ? "contact"
       : href === P.cv ? "cv"
       : href === P.linkedin ? "linkedin"
       : href === P.github ? "github" : null);
-    if (ev && audience.events.length < 10) audience.events.push(ev);
+    if ((ev === "demo" || ev === "code") && state.open) ev += `:${state.open}`;
+    if (ev) beacon({ k: "more", e: [ev] });
   }
 
   /* ---------------- Ask Selim (assistant IA, servi par ask.selim.ovh) ---------------- */
@@ -575,11 +596,9 @@
     document.fonts?.ready.then(moveAllPills);
 
     route();
-    beacon({ k: "view", r: document.referrer, p: [...audience.pages][0] });
-    audience.pages.clear();
     document.addEventListener("click", trackClick, true);
-    addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAudience(); });
-    addEventListener("pagehide", flushAudience);
+    document.addEventListener("visibilitychange", trackHidden);
+    addEventListener("pagehide", () => { if (audience.since !== null) { const t = spent(); audience.since = null; if (Object.keys(t).length) beacon({ k: "more", t }); } });
     if (!reduce) $(`.view[data-view="${state.view}"]`).classList.add("is-entering");
     if (state.view === "presentation") countUp();
     startRotator();

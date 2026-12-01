@@ -3,7 +3,7 @@
 // vérification) pour le tracé et les courbes de temps de réponse. Une seule instance (« main »).
 import { DurableObject } from "cloudflare:workers";
 import { FAILS_BEFORE_ALERT, SERVICES } from "./services.js";
-import { parisTime, sha256hex } from "./audience.js";
+import { parisTime, sha256hex, splitRoute } from "./audience.js";
 
 const HTTP = new Set(SERVICES.filter((s) => !s.type || s.type === "http").map((s) => s.id));
 
@@ -11,7 +11,7 @@ const DAY = 86400000;
 const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
 
 // Fréquentation : plafonds pour qu'un robot ne puisse pas épuiser les écritures gratuites du jour
-const PER_IP_PER_DAY = 100; // mesures par adresse IP et par jour
+const PER_IP_PER_DAY = 200; // mesures par adresse IP et par jour
 const PER_DAY = 3000; // mesures par jour, tous visiteurs confondus
 const SESSION_TTL = 180 * DAY;
 const toB64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -169,64 +169,179 @@ export class Monitor extends DurableObject {
   }
 
   // Une mesure envoyée par une page. Les visites de Selim connecté ne comptent pas.
+  // Dimensions enregistrées (table aud) : views/visitors par site ; country, city, ref, device, os,
+  // hour à l'arrivée ; sv/su/st = vues, visiteurs et secondes par rubrique ; pv/pu/pt = idem par
+  // projet, avec p.ref, p.country et p.device (« projet|valeur ») ; event = actions.
   async hit(h, now) {
     if (h.session && (await this.sessionOk(h.session, now))) return "owner";
     const { day, hour } = parisTime(now);
     const salt = this.salt(day);
     if (this.bump(day, "*") > PER_DAY) return "cap";
     if (this.bump(day, `ip|${await sha256hex(`${salt}|${h.ip}`)}`) > PER_IP_PER_DAY) return "cap";
+    const visitor = await sha256hex(`${salt}|${h.ip}|${h.ua}`);
+    const first = (key) => this.bump(day, `${key}|${visitor}`) === 1; // premier passage du jour pour ce visiteur
+    const site = h.site;
     if (h.kind === "view") {
-      const visitor = await sha256hex(`${salt}|${h.ip}|${h.ua}`);
-      this.count(day, h.site, "views", "");
-      if (this.bump(day, `v|${visitor}|${h.site}`) === 1) this.count(day, h.site, "visitors", "");
-      if (this.bump(day, `v|${visitor}`) === 1) this.count(day, "*", "visitors", "");
-      const dims = { country: h.country, city: h.city, ref: h.ref, device: h.device, os: h.os, hour, page: h.page };
-      for (const [dim, key] of Object.entries(dims)) if (key) this.count(day, h.site, dim, key);
+      this.count(day, site, "views", "");
+      if (first(`v|${site}`)) this.count(day, site, "visitors", "");
+      if (first("v|*")) this.count(day, "*", "visitors", "");
+      const dims = { country: h.country, city: h.city, ref: h.ref, device: h.device, os: h.os, hour };
+      for (const [dim, key] of Object.entries(dims)) if (key) this.count(day, site, dim, key);
     }
-    for (const p of h.pages || []) this.count(day, h.site, "page", p);
-    for (const e of h.events || []) this.count(day, h.site, "event", e);
+    for (const route of h.pages) {
+      const { section, project } = splitRoute(route);
+      if (project) {
+        this.count(day, site, "pv", project);
+        if (first(`pv|${site}|${project}`)) this.count(day, site, "pu", project);
+        for (const [dim, key] of [["p.ref", h.ref], ["p.country", h.country], ["p.device", h.device]]) {
+          if (key) this.count(day, site, dim, `${project}|${key}`);
+        }
+      } else {
+        this.count(day, site, "sv", section);
+        if (first(`sv|${site}|${section}`)) this.count(day, site, "su", section);
+      }
+    }
+    for (const [route, seconds] of h.time) {
+      const { section, project } = splitRoute(route);
+      this.count(day, site, project ? "pt" : "st", project || section, seconds);
+    }
+    for (const e of h.events) this.count(day, site, "event", e);
     return "ok";
   }
 
-  // Totaux sur 1, 7 ou 30 jours (journées de Paris), prêts à afficher.
+  // Fréquentation sur 1, 7, 30 ou 90 jours (journées de Paris), comparée à la période précédente.
   stats(range, now) {
     // Jours du calendrier de Paris (calcul à midi UTC : pas de jour sauté au changement d'heure)
     const [y, mo, d] = parisTime(now).day.split("-").map(Number);
-    const days = Array.from({ length: range }, (_, i) => new Date(Date.UTC(y, mo - 1, d - (range - 1 - i), 12)).toISOString().slice(0, 10));
+    const dayAgo = (n) => new Date(Date.UTC(y, mo - 1, d - n, 12)).toISOString().slice(0, 10);
+    const days = Array.from({ length: range }, (_, i) => dayAgo(range - 1 - i));
     const from = days[0];
-    const rows = this.sql.exec("SELECT site, dim, key, SUM(n) AS n FROM aud WHERE day >= ? GROUP BY site, dim, key", from).toArray();
-    const sum = (filter) => rows.filter(filter).reduce((a, r) => a + r.n, 0);
-    const totals = (dim) => {
+    const to = days[range - 1];
+    const totalsBetween = (a, b, only = "") =>
+      this.sql.exec(`SELECT site, dim, key, SUM(n) AS n FROM aud WHERE day BETWEEN ? AND ?${only} GROUP BY site, dim, key`, a, b).toArray();
+    const rows = totalsBetween(from, to);
+    // Comparaison avec la période précédente seulement si elle a été mesurée en entier
+    const since = this.sql.exec("SELECT MIN(day) AS d FROM aud").toArray()[0]?.d ?? null;
+    const compare = range > 1 && since !== null && since <= dayAgo(2 * range - 1);
+    const prevRows = compare ? totalsBetween(dayAgo(2 * range - 1), dayAgo(range), " AND dim IN ('views', 'visitors', 'pv', 'event')") : [];
+
+    // Outils de calcul : « site » vide = tous les sites (hors la ligne « * » des visiteurs uniques)
+    const pick = (list, dim, site) => list.filter((r) => r.dim === dim && (site ? r.site === site : r.site !== "*"));
+    const total = (list, dim, site) => pick(list, dim, site).reduce((a, r) => a + r.n, 0);
+    const byKey = (list, dim, site) => {
       const acc = {};
-      for (const r of rows) if (r.dim === dim && r.site !== "*") acc[r.key] = (acc[r.key] || 0) + r.n;
+      for (const r of pick(list, dim, site)) acc[r.key] = (acc[r.key] || 0) + r.n;
       return acc;
     };
-    const top = (dim) => Object.entries(totals(dim)).map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n).slice(0, 12);
-    const sites = [...new Set(rows.filter((r) => r.site !== "*").map((r) => r.site))]
-      .map((site) => ({ key: site, views: sum((r) => r.site === site && r.dim === "views"), visitors: sum((r) => r.site === site && r.dim === "visitors") }))
-      .filter((s) => s.views || s.visitors)
-      .sort((a, b) => b.views - a.views);
+    const ranked = (obj, limit = 12) => Object.entries(obj).map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n).slice(0, limit);
+    const byProject = (dim) => {
+      const acc = {};
+      for (const r of pick(rows, dim)) {
+        const i = r.key.indexOf("|");
+        const id = r.key.slice(0, i);
+        const value = r.key.slice(i + 1);
+        acc[id] ??= {};
+        acc[id][value] = (acc[id][value] || 0) + r.n;
+      }
+      return acc;
+    };
+    const kpis = (list) => {
+      const ev = byKey(list, "event");
+      return {
+        visitors: total(list, "visitors", "*"),
+        views: total(list, "views"),
+        projects: total(list, "pv"),
+        cv: ev.cv || 0,
+        contacts: (ev.contact || 0) + (ev.linkedin || 0),
+        questions: ev.question || 0,
+      };
+    };
 
+    // Courbe : par heure aujourd'hui, sinon par jour
     let series;
     if (range === 1) {
-      const hours = totals("hour");
+      const hours = byKey(rows, "hour");
       const current = Number(parisTime(now).hour);
-      series = Array.from({ length: current + 1 }, (_, h) => ({ key: String(h).padStart(2, "0"), views: hours[String(h).padStart(2, "0")] || 0 }));
+      series = Array.from({ length: current + 1 }, (_, h) => {
+        const key = String(h).padStart(2, "0");
+        return { key, views: hours[key] || 0 };
+      });
     } else {
-      const perDay = this.sql.exec("SELECT day, SUM(n) AS n FROM aud WHERE day >= ? AND dim = 'views' GROUP BY day", from).toArray();
-      const byDay = Object.fromEntries(perDay.map((r) => [r.day, r.n]));
-      series = days.map((d) => ({ key: d, views: byDay[d] || 0 }));
+      const perDay = this.sql.exec(
+        "SELECT day, site, dim, SUM(n) AS n FROM aud WHERE day BETWEEN ? AND ? AND dim IN ('views', 'visitors') GROUP BY day, site, dim",
+        from, to,
+      ).toArray();
+      series = days.map((day) => ({
+        key: day,
+        views: perDay.filter((r) => r.day === day && r.dim === "views").reduce((a, r) => a + r.n, 0),
+        visitors: perDay.find((r) => r.day === day && r.dim === "visitors" && r.site === "*")?.n || 0,
+      }));
+    }
+
+    // Projets du portfolio : consultations, visiteurs, temps passé, démos et code, tendance, origine
+    const events = byKey(rows, "event");
+    const pv = byKey(rows, "pv");
+    const pu = byKey(rows, "pu");
+    const pt = byKey(rows, "pt");
+    const refs = byProject("p.ref");
+    const countries = byProject("p.country");
+    const devices = byProject("p.device");
+    const perProjectDay = range > 1
+      ? this.sql.exec("SELECT day, key, SUM(n) AS n FROM aud WHERE day BETWEEN ? AND ? AND dim = 'pv' GROUP BY day, key", from, to).toArray()
+      : [];
+    const ids = new Set([...Object.keys(pv), ...Object.keys(pt)]);
+    for (const k of Object.keys(events)) {
+      const m = k.match(/^(demo|code):(.+)$/);
+      if (m) ids.add(m[2]);
+    }
+    const projects = [...ids]
+      .map((id) => ({
+        key: id,
+        views: pv[id] || 0,
+        visitors: pu[id] || 0,
+        seconds: pt[id] || 0,
+        demo: events[`demo:${id}`] || 0,
+        code: events[`code:${id}`] || 0,
+        series: days.length > 1 ? days.map((day) => perProjectDay.find((r) => r.day === day && r.key === id)?.n || 0) : [],
+        sources: ranked(refs[id] || {}, 5),
+        countries: ranked(countries[id] || {}, 5),
+        devices: ranked(devices[id] || {}, 3),
+      }))
+      .sort((a, b) => b.views - a.views || b.seconds - a.seconds);
+
+    // Rubriques du portfolio
+    const sv = byKey(rows, "sv", "portfolio");
+    const su = byKey(rows, "su", "portfolio");
+    const st = byKey(rows, "st", "portfolio");
+    const sections = Object.keys({ ...sv, ...st }).map((key) => ({ key, views: sv[key] || 0, visitors: su[key] || 0, seconds: st[key] || 0 }));
+
+    // Actions (les démos et le code sont additionnés sur tous les projets) et types de questions
+    const actions = {};
+    const questionTypes = {};
+    for (const [k, n] of Object.entries(events)) {
+      const [base, detail] = k.split(":");
+      if (base === "question" && detail) questionTypes[detail] = (questionTypes[detail] || 0) + n;
+      else actions[base] = (actions[base] || 0) + n;
     }
 
     return {
       range,
       from,
-      to: days[days.length - 1],
-      views: sum((r) => r.dim === "views"),
-      visitors: sum((r) => r.dim === "visitors" && r.site === "*"),
+      to,
+      since,
+      kpis: kpis(rows),
+      prev: compare ? { from: dayAgo(2 * range - 1), to: dayAgo(range), ...kpis(prevRows) } : null,
       series,
-      sites,
-      dims: Object.fromEntries(["country", "city", "ref", "device", "os", "page", "event"].map((d) => [d, top(d)])),
+      sites: ["portfolio", "ask", "status"].map((site) => ({ key: site, views: total(rows, "views", site), visitors: total(rows, "visitors", site) })),
+      sections,
+      projects,
+      sources: ranked(byKey(rows, "ref")),
+      countries: ranked(byKey(rows, "country")),
+      cities: ranked(byKey(rows, "city")),
+      devices: ranked(byKey(rows, "device")),
+      systems: ranked(byKey(rows, "os")),
+      actions: ranked(actions),
+      questionTypes: ranked(questionTypes),
     };
   }
 

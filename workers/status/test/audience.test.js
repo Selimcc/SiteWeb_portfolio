@@ -1,7 +1,7 @@
 // Tests de la mesure d'audience : npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SITES, device, isBot, os, parisTime, parseHit, source } from "../src/audience.js";
+import { SITES, device, isBot, os, parisTime, parseHit, source, splitRoute } from "../src/audience.js";
 
 const CHROME_WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
@@ -40,16 +40,27 @@ test("provenance lisible", () => {
   assert.equal(source("https://blog.example.org/post", "portfolio"), "blog.example.org");
 });
 
-test("beacon : visite, rubriques et actions filtrées", () => {
+test("beacon : arrivée, rubriques, temps passé et actions filtrées", () => {
   assert.deepEqual(parseHit('{"k":"view","r":"https://lnkd.in/x","p":"projets/shred"}'), {
-    kind: "view", referrer: "https://lnkd.in/x", page: "projets/shred", pages: [], events: [],
+    kind: "view", referrer: "https://lnkd.in/x", pages: ["projets/shred"], time: [], events: [],
   });
-  const more = parseHit(JSON.stringify({ k: "more", p: ["contact", "contact", "<script>"], e: ["cv", "piratage", "question"] }));
-  assert.deepEqual(more.pages, ["contact", "script"]);
-  assert.deepEqual(more.events, ["cv", "question"]);
+  const more = parseHit(JSON.stringify({
+    k: "more",
+    p: ["contact", "contact", "<script>", "#/projets/neon-pad/extra"],
+    t: { "projets/shred": 42.4, contact: 99999, vide: 0, "": 5 },
+    e: ["cv", "piratage", "question", "demo:shred", "question:pro", "demo:<x>"],
+  }));
+  assert.deepEqual(more.pages, ["contact", "script", "projets/neon-pad"]);
+  assert.deepEqual(more.time, [["projets/shred", 42], ["contact", 1800]]);
+  assert.deepEqual(more.events, ["cv", "question", "demo:shred", "question:pro"]);
   assert.equal(parseHit("pas du json"), null);
   assert.equal(parseHit('{"k":"autre"}'), null);
-  assert.equal(parseHit('{"k":"view"}').page, "accueil");
+  assert.deepEqual(parseHit('{"k":"view"}').pages, ["accueil"]);
+});
+
+test("rubrique ou projet", () => {
+  assert.deepEqual(splitRoute("contact"), { section: "contact", project: null });
+  assert.deepEqual(splitRoute("presentation/shred"), { section: "presentation", project: "shred" });
 });
 
 test("journée et heure de Paris", () => {
