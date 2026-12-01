@@ -232,14 +232,14 @@
         <div><p class="cta-t">Vous recrutez en data, IA ou cloud ?</p><p class="cta-s">Mon CV résume mon parcours en une page, et mes ${PROJECTS.length} projets sont détaillés sur ce site.</p></div>
         <div class="cta-b"><a class="btn btn-light" href="${esc(P.cv)}" target="_blank" rel="noopener">${icon("download", 16)} Télécharger le CV</a><a class="btn btn-outline-light" href="#projets">Voir les projets ${icon("arrow", 15)}</a></div>
       </div>
-      <p class="foot st" style="--i:5">© ${new Date().getFullYear()} ${esc(P.name)} · ${esc(P.location)}${P.statusPage ? ` · <a class="svc-status" id="svc-status" href="${esc(P.statusPage)}" target="_blank" rel="noopener"><span class="sdot" hidden></span><span id="svc-status-txt">État des services</span></a>` : ""}</p>
+      <p class="foot st" style="--i:5">© ${new Date().getFullYear()} ${esc(P.name)} · ${esc(P.location)}${P.statusPage ? ` · <a class="svc-status" id="svc-status" href="${esc(P.statusPage)}" target="_blank" rel="noopener"><span class="sdot" hidden></span><span id="svc-status-txt">État des services</span></a> · <span style="white-space:nowrap" title="Totaux anonymes (pays, provenance, type d'appareil), sans cookie ni donnée personnelle conservée">Audience mesurée sans cookie</span>` : ""}</p>
     </section>`;
   }
 
   function drawerContent(p) {
     const labels = { github: "Code sur GitHub", demo: "Voir la démo" };
     const links = Object.entries(p.links || {}).filter(([, url]) => url)
-      .map(([k, url]) => `<a class="btn btn-sm${k === "demo" ? "" : " btn-sec"}" href="${esc(url)}" target="_blank" rel="noopener">${esc(labels[k] || k)} ${icon("ext", 15)}</a>`).join("");
+      .map(([k, url]) => `<a class="btn btn-sm${k === "demo" ? "" : " btn-sec"}" href="${esc(url)}" target="_blank" rel="noopener" data-ev="${k === "demo" ? "demo" : "code"}">${esc(labels[k] || k)} ${icon("ext", 15)}</a>`).join("");
     return `
       ${p.image ? `<div class="thumb"><img src="${esc(p.image)}" alt=""></div>` : ""}
       <div class="d-head">
@@ -370,6 +370,7 @@
     show(view, state.view !== null);
     if (id && projectsById[id]) openProject(id);
     else closeProject();
+    trackPage();
   }
 
   /* ---------------- Animations ---------------- */
@@ -412,6 +413,41 @@
       c.style.setProperty("--mx", `${e.clientX - r.left}px`);
       c.style.setProperty("--my", `${e.clientY - r.top}px`);
     }, { passive: true });
+  }
+
+  /* ---------------- Mesure d'audience (sans cookie, totaux anonymes sur status.selim.ovh) ----------------
+     Une mesure au chargement (pays, provenance, appareil), puis, quand l'onglet passe en arrière-plan,
+     les rubriques et projets consultés et les actions (CV, contact, LinkedIn, GitHub, démos). Rien
+     n'est envoyé si le navigateur demande à ne pas être suivi. */
+  const audience = {
+    url: P.statusPage ? `${P.statusPage}/app/api/hit` : null,
+    off: navigator.webdriver || navigator.globalPrivacyControl === true || navigator.doNotTrack === "1",
+    pages: new Set(),
+    events: [],
+  };
+  function beacon(data) {
+    if (!audience.url || audience.off) return;
+    try { navigator.sendBeacon(audience.url, JSON.stringify(data)); } catch { /* mesure facultative */ }
+  }
+  function trackPage() {
+    audience.pages.add(state.open ? `${state.view}/${state.open}` : state.view);
+  }
+  function flushAudience() {
+    if (!audience.pages.size && !audience.events.length) return;
+    beacon({ k: "more", p: [...audience.pages], e: audience.events.splice(0) });
+    audience.pages.clear();
+  }
+  function trackClick(e) {
+    const a = e.target.closest("a[href], [data-ask], #copy-mail");
+    if (!a) return;
+    const href = a.getAttribute("href") || "";
+    const ev = a.dataset.ev
+      || (a.hasAttribute("data-ask") ? "assistant"
+      : a.id === "copy-mail" || href.startsWith("mailto:") ? "contact"
+      : href === P.cv ? "cv"
+      : href === P.linkedin ? "linkedin"
+      : href === P.github ? "github" : null);
+    if (ev && audience.events.length < 10) audience.events.push(ev);
   }
 
   /* ---------------- Ask Selim (assistant IA, servi par ask.selim.ovh) ---------------- */
@@ -539,6 +575,11 @@
     document.fonts?.ready.then(moveAllPills);
 
     route();
+    beacon({ k: "view", r: document.referrer, p: [...audience.pages][0] });
+    audience.pages.clear();
+    document.addEventListener("click", trackClick, true);
+    addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAudience(); });
+    addEventListener("pagehide", flushAudience);
     if (!reduce) $(`.view[data-view="${state.view}"]`).classList.add("is-entering");
     if (state.view === "presentation") countUp();
     startRotator();

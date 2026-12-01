@@ -1,6 +1,7 @@
 // Application installable (PWA) : la page d'état s'installe sur l'ordinateur ou le téléphone comme une
 // application, dans sa propre fenêtre, avec le nombre de services en panne sur son icône.
 // Tous ses fichiers sont sous /app/ (chemin autorisé par la règle WAF « pages et méthodes connues »).
+import { STATS_JS } from "./stats-client.js";
 import iconSvg from "./icons/icon.svg";
 import maskableSvg from "./icons/icon-maskable.svg";
 import icon192 from "./icons/icon-192.png";
@@ -26,7 +27,7 @@ const MANIFEST = JSON.stringify({
 
 // Service worker, enregistré seulement par l'application installée : réseau d'abord, et hors connexion
 // la page affiche le dernier état connu au lieu d'une erreur.
-const SW = `const CACHE = "statut-v1";
+const SW = `const CACHE = "statut-v2";
 const KEEP = ["/", "/api/status", "/inter.woff2"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/inter.woff2"])).then(() => self.skipWaiting()));
@@ -37,7 +38,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  const key = KEEP.includes(url.pathname) || url.pathname.startsWith("/app/") ? url.pathname : null;
+  const key = KEEP.includes(url.pathname) || (url.pathname.startsWith("/app/") && !url.pathname.startsWith("/app/api/")) ? url.pathname : null;
   if (!key) return;
   e.respondWith(
     fetch(e.request)
@@ -57,6 +58,7 @@ const WEEK = "public, max-age=604800";
 const FILES = {
   "/app/manifest.webmanifest": [MANIFEST, "application/manifest+json", "public, max-age=3600"],
   "/app/sw.js": [SW, "text/javascript; charset=utf-8", "no-cache"],
+  "/app/stats.js": [STATS_JS, "text/javascript; charset=utf-8", "no-cache"],
   "/app/icon.svg": [iconSvg, "image/svg+xml", WEEK],
   "/app/icon-maskable.svg": [maskableSvg, "image/svg+xml", WEEK],
   "/app/icon-192.png": [icon192, "image/png", WEEK],

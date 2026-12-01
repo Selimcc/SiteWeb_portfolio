@@ -33,7 +33,7 @@ const securityHeaders = (embed, turnstile) => ({
     `script-src 'unsafe-inline'${turnstile ? ` ${TURNSTILE}` : ""}`,
     ...(turnstile ? [`frame-src ${TURNSTILE}`] : []),
     "style-src 'unsafe-inline'",
-    "connect-src 'self'",
+    "connect-src 'self' https://status.selim.ovh", // mesure d'audience
     "img-src 'self' data:",
     "base-uri 'none'",
     "form-action 'none'",

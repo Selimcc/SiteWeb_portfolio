@@ -514,6 +514,7 @@ export const SCRIPT = `(() => {
         last = next;
         hide();
         tick();
+        document.dispatchEvent(new Event("statut:maj")); // l'espace privé se replace dans la nouvelle page
       };
       if (document.startViewTransition && !reduce) document.startViewTransition(swap);
       else swap();
@@ -526,6 +527,24 @@ export const SCRIPT = `(() => {
   setInterval(refresh, 60000);
   document.addEventListener("visibilitychange", refresh);
   setTimeout(() => document.documentElement.classList.add("settled"), 2600);
+
+  // Mesure d'audience sans cookie (totaux anonymes, voir /app/api/hit). Rien n'est envoyé si le
+  // navigateur demande à ne pas être suivi.
+  if (!navigator.webdriver && navigator.globalPrivacyControl !== true && navigator.doNotTrack !== "1") {
+    try { navigator.sendBeacon("/app/api/hit", JSON.stringify({ k: "view", r: document.referrer, p: app ? "application" : "accueil" })); } catch (e) {}
+  }
+
+  // Espace privé (fréquentation) : chargé seulement pour Selim connecté, ou en ouvrant /#stats.
+  let privateLoaded = false;
+  function privateSpace() {
+    if (privateLoaded) return;
+    privateLoaded = true;
+    const s = document.createElement("script");
+    s.src = "/app/stats.js";
+    document.head.appendChild(s);
+  }
+  if (document.cookie.split("; ").includes("__Host-statut-ui=1") || location.hash === "#stats") privateSpace();
+  addEventListener("hashchange", () => { if (location.hash === "#stats") privateSpace(); });
 })();`;
 
 

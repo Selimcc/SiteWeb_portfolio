@@ -6,6 +6,7 @@ import { runCheck } from "./checks.js";
 import { sendMail, layout, esc } from "./mail.js";
 import { summarize, renderPage, favicon, SCRIPT } from "./page.js";
 import { appFile } from "./app.js";
+import { SITES, isBot, device, os, source, parseHit } from "./audience.js";
 import inter from "./fonts/inter.woff2"; // police du portfolio, servie par le Worker (la page ne dépend d'aucun autre site)
 
 export { Monitor };
@@ -157,8 +158,94 @@ async function scriptCsp() {
   return `'sha256-${scriptHash}'`;
 }
 
-const json = (data, headers = {}) =>
-  new Response(JSON.stringify(data), { headers: { "content-type": "application/json; charset=utf-8", ...headers } });
+const json = (data, headers = {}, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
+
+// ---------- Fréquentation et espace privé (/app/api/…) ----------
+const SESSION = "__Host-statut"; // jeton de session, illisible par la page
+const FLAG = "__Host-statut-ui"; // indique seulement à la page qu'il faut charger l'espace privé
+const NO_STORE = { "cache-control": "no-store" };
+const cookie = (req, name) =>
+  (req.headers.get("cookie") || "").split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1) || null;
+const cookies = (token, maxAge) => [
+  `${SESSION}=${token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`,
+  `${FLAG}=1; Path=/; Secure; SameSite=Strict; Max-Age=${maxAge}`,
+];
+
+async function loginMail(env, code) {
+  return sendMail(env, {
+    subject: `Code de connexion : ${code}`,
+    text: `Ton code pour l'espace Fréquentation de la page de statut : ${code}\nIl reste valable 10 minutes.\n\nSi ce n'est pas toi, ignore ce mail : sans ce code, personne ne peut se connecter.`,
+    html: layout("Ton code de connexion", [
+      `<span style="font-size:28px;font-weight:700;letter-spacing:.18em;color:#0F172A">${esc(code)}</span>`,
+      "Il reste valable 10 minutes, pour l'espace Fréquentation de la page de statut.",
+      "Si ce n'est pas toi, ignore ce mail : sans ce code, personne ne peut se connecter.",
+    ], PAGE),
+  });
+}
+
+async function api(req, env, url, now) {
+  const m = monitor(env);
+  const route = url.pathname.slice("/app/api/".length);
+
+  // Mesure envoyée par une page (navigator.sendBeacon) : réponse vide, rien n'est renvoyé au visiteur
+  if (route === "hit" && req.method === "POST") {
+    const site = SITES[req.headers.get("origin")];
+    const ua = req.headers.get("user-agent") || "";
+    const hit = site && !isBot(ua) ? parseHit(await req.text()) : null;
+    if (hit) {
+      const cf = req.cf || {};
+      await m.hit({
+        ...hit,
+        site,
+        ip: req.headers.get("cf-connecting-ip") || "",
+        ua,
+        country: hit.kind === "view" ? cf.country || "XX" : null,
+        city: hit.kind === "view" && cf.city ? `${cf.country || "XX"}|${String(cf.city).slice(0, 60)}` : null,
+        ref: hit.kind === "view" ? source(hit.referrer, site) : null,
+        device: hit.kind === "view" ? device(ua) : null,
+        os: hit.kind === "view" ? os(ua) : null,
+        session: cookie(req, SESSION),
+      }, now);
+    }
+    return new Response(null, { status: 204, headers: NO_STORE });
+  }
+
+  // Espace privé : requêtes de la page elle-même uniquement (protection CSRF), jamais mises en cache
+  if (req.method === "POST" && req.headers.get("origin") !== url.origin) return json({ error: "origin" }, NO_STORE, 403);
+
+  if (route === "login" && req.method === "POST") {
+    const body = await req.json().catch(() => ({}));
+    if (body.action === "send") {
+      const r = await m.loginStart(now);
+      if (r.error) return json(r, NO_STORE, 429);
+      return (await loginMail(env, r.code)) ? json({ ok: true }, NO_STORE) : json({ error: "mail" }, NO_STORE, 502);
+    }
+    if (body.action === "verify") {
+      const r = await m.loginFinish(String(body.code || "").replace(/\D/g, "").slice(0, 6), now);
+      if (r.error) return json(r, NO_STORE, 401);
+      const headers = new Headers({ "content-type": "application/json; charset=utf-8", ...NO_STORE });
+      for (const c of cookies(r.token, 180 * 86400)) headers.append("set-cookie", c);
+      return new Response(JSON.stringify({ ok: true }), { headers });
+    }
+    return json({ error: "action" }, NO_STORE, 400);
+  }
+
+  if (route === "logout" && req.method === "POST") {
+    await m.logout(cookie(req, SESSION));
+    const headers = new Headers({ "content-type": "application/json; charset=utf-8", ...NO_STORE });
+    for (const c of cookies("", 0)) headers.append("set-cookie", c);
+    return new Response(JSON.stringify({ ok: true }), { headers });
+  }
+
+  if (route === "stats" && req.method === "GET") {
+    if (!(await m.sessionOk(cookie(req, SESSION), now))) return json({ error: "login" }, NO_STORE, 401);
+    const asked = Number(url.searchParams.get("range"));
+    return json(await m.stats([1, 7, 30].includes(asked) ? asked : 7, now), NO_STORE);
+  }
+
+  return json({ error: "introuvable" }, NO_STORE, 404);
+}
 
 export default {
   async scheduled(event, env, ctx) {
@@ -170,6 +257,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const now = Date.now();
+    if (url.pathname.startsWith("/app/api/")) return api(req, env, url, now);
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Méthode non autorisée", { status: 405 });
 
     if (url.pathname === "/api/health") return json({ ok: true });
@@ -198,7 +286,7 @@ export default {
           "cache-control": "public, max-age=60",
           "x-content-type-options": "nosniff",
           "referrer-policy": "strict-origin-when-cross-origin",
-          "content-security-policy": `default-src 'none'; script-src ${await scriptCsp()}; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+          "content-security-policy": `default-src 'none'; script-src ${await scriptCsp()} 'self'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
         },
       });
       ctx.waitUntil(cache.put(key, res.clone()));

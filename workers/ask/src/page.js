@@ -103,6 +103,11 @@ ${key ? `<div class="ts" id="ts"></div>` : ""}
   // Anti-robot (Cloudflare Turnstile) : invisible pour presque tous les visiteurs, chargé dès que le
   // visiteur s'apprête à écrire. Le jeton accompagne la première question ; le serveur répond avec une
   // passe valable 30 minutes, envoyée avec les questions suivantes.
+  // Mesure d'audience sans cookie (totaux anonymes sur status.selim.ovh) : une visite, puis les questions.
+  const tracked = !navigator.webdriver && navigator.globalPrivacyControl !== true && navigator.doNotTrack !== "1";
+  const beacon = (data) => { if (tracked) try { navigator.sendBeacon("https://status.selim.ovh/app/api/hit", JSON.stringify(data)); } catch (e) {} };
+  beacon({ k: "view", r: document.referrer, p: "${embed ? "panneau" : "accueil"}" });
+
   const SITEKEY = "${key}";
   const CHECKING = "Vérification anti-robot…";
   const CLICK = "Cochez la case de vérification ci-dessous pour envoyer votre question.";
@@ -180,6 +185,7 @@ ${key ? `<div class="ts" id="ts"></div>` : ""}
       if (res.status === 429) return fail("Trop de requêtes en peu de temps. Patientez quelques secondes, puis réessayez.");
       if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
       pass = res.headers.get("x-ask-pass") || pass;
+      beacon({ k: "more", e: ["question"] });
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buf = "";
       for (;;) {
