@@ -1,6 +1,7 @@
 // Mesure d'audience des sites de Selim, sans cookie ni identifiant stocké chez le visiteur.
 // Chaque page envoie un « beacon » à status.selim.ovh/app/api/hit ; le Worker n'en garde que des
-// totaux par jour : pays, ville, provenance, type d'appareil, système, heure, rubrique, actions.
+// totaux par jour : pays, ville, provenance, type d'appareil, système, heure, rubrique, actions, et
+// pour le site de musique les écoutes (morceau lancé, secondes écoutées, écouté jusqu'au bout).
 // Les visiteurs uniques sont comptés avec une empreinte du jour (sel aléatoire renouvelé chaque jour
 // et effacé ensuite), comme Plausible. Les totaux sont gardés 13 mois.
 
@@ -10,11 +11,17 @@ export const SITES = {
   "https://www.selim.ovh": "portfolio",
   "https://ask.selim.ovh": "ask",
   "https://status.selim.ovh": "status",
+  "https://miles.selim.ovh": "miles",
 };
 
+// Le site de musique est compté à part : ses visites et ses actions n'entrent pas dans les totaux du portfolio.
+export const MUSIC = "miles";
+
 // Actions mesurées, éventuellement précisées : « demo:shred » (démo du projet Shred), « question:pro »
-// (type de question posée à l'assistant).
-const EVENT = /^(cv|contact|linkedin|github|assistant|demo|code|question)(:[a-z0-9-]{1,40})?$/;
+// (type de question posée à l'assistant). Site de musique : « play:black-widow » (morceau lancé),
+// « done:black-widow » (écouté jusqu'au bout), partage, profil ou message Instagram, téléchargement,
+// demande du fichier.
+const EVENT = /^(cv|contact|linkedin|github|assistant|demo|code|question|play|done|share|instagram|dm|download|request)(:[a-z0-9-]{1,40})?$/;
 
 const BOTS = /bot|crawl|spider|slurp|preview|headless|lighthouse|pagespeed|monitor|curl|wget|python|axios|node-fetch|go-http|java\/|okhttp/i;
 export const isBot = (ua) => !ua || BOTS.test(ua);
@@ -46,7 +53,12 @@ const KNOWN = [
   [/(^|\.)github\.com$/, "GitHub"],
   [/(^|\.)(x|twitter)\.com$|^t\.co$/, "X"],
   [/(^|\.)facebook\.com$/, "Facebook"],
-  [/(^|\.)instagram\.com$/, "Instagram"],
+  [/(^|\.)instagram\.com$|^com\.instagram\.android$/, "Instagram"],
+  [/(^|\.)tiktok\.com$|^com\.zhiliaoapp\.musically$/, "TikTok"],
+  [/(^|\.)youtube\.com$|^youtu\.be$/, "YouTube"],
+  [/(^|\.)soundcloud\.com$/, "SoundCloud"],
+  [/(^|\.)snapchat\.com$/, "Snapchat"],
+  [/(^|\.)threads\.(net|com)$/, "Threads"],
   [/(^|\.)welcometothejungle\.com$/, "Welcome to the Jungle"],
   [/(^|\.)indeed\.[a-z.]+$/, "Indeed"],
   [/(^|\.)chatgpt\.com$|(^|\.)openai\.com$/, "ChatGPT"],
@@ -64,9 +76,9 @@ export function source(referrer, site) {
   }
   if (!host) return "Direct";
   if (host === "selim.ovh" || host.endsWith(".selim.ovh")) {
-    const from = host === "ask.selim.ovh" ? "ask" : host === "status.selim.ovh" ? "status" : "portfolio";
+    const from = { "ask.selim.ovh": "ask", "status.selim.ovh": "status", "miles.selim.ovh": "miles" }[host] || "portfolio";
     if (from === site) return "Direct"; // rechargement ou navigation interne
-    return { ask: "Ask Selim", status: "Page de statut", portfolio: "Portfolio" }[from];
+    return { ask: "Ask Selim", status: "Page de statut", portfolio: "Portfolio", miles: "Site de musique" }[from];
   }
   for (const [re, name] of KNOWN) if (re.test(host)) return name;
   return host.slice(0, 60);
@@ -88,7 +100,10 @@ export const splitRoute = (route) => {
   return { section, project: project || null };
 };
 
-// Corps du beacon : { k: "view" | "more", r: referrer, p: rubriques ouvertes, t: { rubrique: secondes }, e: actions }
+const cleanId = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+
+// Corps du beacon : { k: "view" | "more", r: referrer, p: rubriques ouvertes, t: { rubrique: secondes }, e: actions,
+// l: { morceau: secondes écoutées } (site de musique) }
 export function parseHit(text) {
   let b;
   try {
@@ -103,12 +118,17 @@ export function parseHit(text) {
     .map(([route, s]) => [cleanRoute(route), Math.min(1800, Math.round(Number(s) || 0))])
     .filter(([route, s]) => route && s > 0)
     .slice(0, 10);
+  const listen = Object.entries(b.l && typeof b.l === "object" ? b.l : {})
+    .map(([id, s]) => [cleanId(id), Math.min(1800, Math.round(Number(s) || 0))])
+    .filter(([id, s]) => id && s > 0)
+    .slice(0, 5);
   return {
     kind: b.k,
     referrer: typeof b.r === "string" ? b.r.slice(0, 300) : "",
     pages: b.k === "view" && !pages.length ? ["accueil"] : pages,
     time,
     events: list(b.e).filter((e) => typeof e === "string" && EVENT.test(e)).slice(0, 10),
+    listen,
   };
 }
 

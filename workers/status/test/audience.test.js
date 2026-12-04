@@ -11,6 +11,7 @@ const ANDROID_PHONE = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.
 test("sites autorisés selon l'origine", () => {
   assert.equal(SITES["https://www.selim.ovh"], "portfolio");
   assert.equal(SITES["https://ask.selim.ovh"], "ask");
+  assert.equal(SITES["https://miles.selim.ovh"], "miles");
   assert.equal(SITES["https://evil.example"], undefined);
 });
 
@@ -38,11 +39,16 @@ test("provenance lisible", () => {
   assert.equal(source("https://www.selim.ovh/#projets", "ask"), "Portfolio");
   assert.equal(source("https://www.selim.ovh/", "portfolio"), "Direct");
   assert.equal(source("https://blog.example.org/post", "portfolio"), "blog.example.org");
+  assert.equal(source("https://l.instagram.com/", "miles"), "Instagram");
+  assert.equal(source("android-app://com.instagram.android/", "miles"), "Instagram");
+  assert.equal(source("https://www.tiktok.com/", "miles"), "TikTok");
+  assert.equal(source("https://miles.selim.ovh/#black-widow", "miles"), "Direct");
+  assert.equal(source("https://miles.selim.ovh/", "portfolio"), "Site de musique");
 });
 
 test("beacon : arrivée, rubriques, temps passé et actions filtrées", () => {
   assert.deepEqual(parseHit('{"k":"view","r":"https://lnkd.in/x","p":"projets/shred"}'), {
-    kind: "view", referrer: "https://lnkd.in/x", pages: ["projets/shred"], time: [], events: [],
+    kind: "view", referrer: "https://lnkd.in/x", pages: ["projets/shred"], time: [], events: [], listen: [],
   });
   const more = parseHit(JSON.stringify({
     k: "more",
@@ -66,4 +72,15 @@ test("rubrique ou projet", () => {
 test("journée et heure de Paris", () => {
   assert.deepEqual(parisTime(Date.UTC(2026, 11, 1, 23, 30)), { day: "2026-12-02", hour: "00" });
   assert.deepEqual(parisTime(Date.UTC(2026, 6, 14, 21, 59)), { day: "2026-07-14", hour: "23" });
+});
+
+test("site de musique : morceau lancé, écouté jusqu'au bout, secondes écoutées, actions", () => {
+  const hit = parseHit(JSON.stringify({
+    k: "more",
+    e: ["play:black-widow", "done:black-widow", "share:black-widow", "instagram", "dm", "request:black-widow", "play:", "play:<x>"],
+    l: { "black-widow": 61.6, "Black Widow!": 3, autre: 99999, vide: 0, "": 4 },
+  }));
+  assert.deepEqual(hit.events, ["play:black-widow", "done:black-widow", "share:black-widow", "instagram", "dm", "request:black-widow"]);
+  assert.deepEqual(hit.listen, [["black-widow", 62], ["blackwidow", 3], ["autre", 1800]]);
+  assert.deepEqual(hit.pages, []);
 });

@@ -1,6 +1,6 @@
 // Page « Fréquentation » (/app/frequentation), réservée à Selim : la coquille HTML et ses styles.
 // Les données arrivent de /app/api/stats et sont affichées par /app/stats.js ; les noms des projets
-// viennent de js/data.js du portfolio.
+// viennent de js/data.js du portfolio. Vue « Musique » : le site miles.selim.ovh, morceau par morceau.
 const CSS = `
 @font-face{font-family:"Inter";src:url(/inter.woff2) format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 :root{
@@ -43,6 +43,7 @@ h1{font-size:clamp(2rem,4.6vw,3.1rem);line-height:1.04;font-weight:650;letter-sp
 .tabs button{all:unset;cursor:pointer;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:550;color:rgba(255,255,255,.76);transition:background .2s,color .2s}
 .tabs button[aria-pressed=true]{background:#fff;color:var(--ink)}
 .tabs button:focus-visible{outline:2px solid var(--signal)}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:28px;border-top:1px solid rgba(255,255,255,.13)}
 .kpis>div{padding:18px 16px 2px 0;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:6px}
 .kpis dd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:clamp(1.9rem,3.3vw,2.6rem);font-weight:650;letter-spacing:-.03em;line-height:1}
@@ -107,6 +108,23 @@ button.prow:focus-visible{outline:2px solid var(--signal);outline-offset:-2px}
 .cold ul{list-style:none;padding:0 20px 16px;display:flex;flex-wrap:wrap;gap:6px}
 .cold li{font-size:13.5px;padding:5px 10px;border-radius:999px;background:var(--bar-soft)}
 
+/* Morceaux (vue Musique) */
+.mrow{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1.6fr) 76px 128px 92px 104px 18px;align-items:center;gap:16px;padding:14px 20px}
+.mitem+.mitem{border-top:1px solid var(--line)}
+button.mrow{width:100%;margin:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background .15s}
+button.mrow:hover,button.mrow[aria-expanded=true]{background:color-mix(in srgb,var(--surface) 93%,var(--navy))}
+button.mrow:focus-visible{outline:2px solid var(--signal);outline-offset:-2px}
+.mrow.phead{padding-block:11px}
+.tname{display:flex;align-items:center;gap:12px;min-width:0}
+.tname img,.tname .ph{width:42px;height:42px;border-radius:8px;object-fit:cover;flex:none;background:var(--bar-soft)}
+.tname .pname{flex:1}
+.avg b{font-weight:600}
+.avg span{display:block;font-size:12.5px;color:var(--muted)}
+.hours{display:flex;align-items:flex-end;gap:3px;height:84px;margin-top:6px}
+.hours span{flex:1;height:100%;display:flex;align-items:flex-end;border-radius:3px;background:var(--bar-soft)}
+.hours i{display:block;width:100%;border-radius:3px;background:var(--bar)}
+.haxis{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--muted)}
+
 /* Rubriques */
 .srow{display:grid;grid-template-columns:150px minmax(0,1fr) 70px 90px;align-items:center;gap:18px;padding:13px 20px}
 .srow+.srow{border-top:1px solid var(--line)}
@@ -156,6 +174,8 @@ button.prow:focus-visible{outline:2px solid var(--signal);outline-offset:-2px}
 
 @media (max-width:980px){
   .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 64px 18px}
+  .mrow .c-avg,.mrow .c-done,.mrow .c-trend{display:none}
   .prow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 60px 18px}
   .prow .c-time,.prow .c-demo,.prow .c-code,.prow .c-trend{display:none}
   .pdetail .s-only{display:block}
@@ -168,6 +188,9 @@ button.prow:focus-visible{outline:2px solid var(--signal);outline-offset:-2px}
   .links .hide-s,.brand .who{display:none}
   .links a,.links button{padding:8px 10px}
   .prow{grid-template-columns:minmax(0,1fr) 92px 18px;gap:12px;padding-inline:16px}
+  .mrow{grid-template-columns:minmax(0,1fr) 92px 18px;gap:12px;padding-inline:16px}
+  .mrow .c-lis{display:none}
+  .ctrl{justify-content:flex-start}
   .prow .c-vis{display:none}
   .meter i{display:none}
   .srow{grid-template-columns:110px minmax(0,1fr) 64px;gap:12px;padding-inline:16px}
@@ -200,8 +223,8 @@ export const DASHBOARD_HTML = `<!doctype html>
       <span class="links"><a href="/">État des services</a><a href="/app/frequentation" aria-current="page" class="hide-s">Fréquentation</a><button id="logout" type="button">Se déconnecter</button></span>
     </nav>
     <div class="intro">
-      <div><h1>Fréquentation</h1><p class="lede" id="lede">Chargement…</p></div>
-      <div class="tabs" id="tabs" role="group" aria-label="Période"></div>
+      <div><h1 id="titre">Fréquentation</h1><p class="lede" id="lede">Chargement…</p></div>
+      <div class="ctrl"><div class="tabs" id="vues" role="group" aria-label="Sites"></div><div class="tabs" id="tabs" role="group" aria-label="Période"></div></div>
     </div>
     <dl class="kpis" id="kpis"></dl>
     <div class="chart-wrap"><div class="chart" id="chart" role="img"></div></div>
@@ -218,4 +241,4 @@ export const DASHBOARD_HTML = `<!doctype html>
 </html>`;
 
 export const DASHBOARD_CSP =
-  "default-src 'none'; script-src 'self' https://www.selim.ovh; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  "default-src 'none'; script-src 'self' https://www.selim.ovh; style-src 'unsafe-inline'; img-src 'self' data: https://miles.selim.ovh; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";

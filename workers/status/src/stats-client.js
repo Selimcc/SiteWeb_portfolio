@@ -1,6 +1,7 @@
-// Page « Fréquentation » : connexion par code e-mail, puis tableau de bord par projet et par rubrique.
-// Servi sur /app/stats.js et chargé par /app/frequentation. Écrit comme une chaîne : pas d'accent grave
-// ni de « ${ » dans le code ci-dessous.
+// Page « Fréquentation » : connexion par code e-mail, puis tableau de bord par projet et par rubrique,
+// et vue « Musique » pour miles.selim.ovh (écoutes, temps d'écoute, morceau par morceau).
+// Servi sur /app/stats.js et chargé par /app/frequentation. Écrit comme une chaîne : pas d'accent grave,
+// ni de « ${ », ni de barre oblique inverse dans le code ci-dessous.
 export const STATS_JS = `(() => {
   "use strict";
   const $ = (s, el) => (el || document).querySelector(s);
@@ -27,6 +28,8 @@ export const STATS_JS = `(() => {
   const QTYPE = { pro: "Parcours et projets", decale: "Questions décalées", horssujet: "Hors sujet", prive: "Vie privée", refus: "Refusées" };
   const SPLIT = ["var(--bar)", "color-mix(in srgb, var(--bar) 55%, transparent)", "color-mix(in srgb, var(--bar) 28%, transparent)"];
   const RANGES = [[1, "Aujourd’hui"], [7, "7 jours"], [30, "30 jours"], [90, "90 jours"]];
+  const VUES = [["pro", "Portfolio"], ["musique", "Musique"]];
+  const MACTION = { share: "Partages du son", instagram: "Profil Instagram ouvert", dm: "Message Instagram", download: "Téléchargements", request: "Demandes du fichier" };
   const country = (c) => (!c || c === "XX" ? "Inconnu" : c === "T1" ? "Réseau Tor" : (REGION && REGION.of(c)) || c);
   const city = (k) => { const i = k.indexOf("|"); return k.slice(i + 1) + ", " + country(k.slice(0, i)); };
   const title = (id) => (META[id] && META[id].title) || id;
@@ -39,6 +42,8 @@ export const STATS_JS = `(() => {
 
   let range = 7;
   try { range = Number(localStorage.getItem("statut-periode")) || 7; } catch (e) {}
+  let vue = "pro";
+  try { vue = localStorage.getItem("statut-vue") === "musique" ? "musique" : "pro"; } catch (e) {}
   let data = null;
   const expanded = new Set();
 
@@ -46,6 +51,9 @@ export const STATS_JS = `(() => {
 
   function tabs() {
     $("#tabs").innerHTML = RANGES.map((r) => '<button type="button" data-range="' + r[0] + '" aria-pressed="' + (r[0] === range) + '">' + r[1] + "</button>").join("");
+    $("#vues").innerHTML = VUES.map((v) => '<button type="button" data-vue="' + v[0] + '" aria-pressed="' + (v[0] === vue) + '">' + v[1] + "</button>").join("");
+    $("#titre").textContent = vue === "musique" ? "Musique" : "Fréquentation";
+    document.title = (vue === "musique" ? "Musique" : "Fréquentation") + " · Selim Jabnoun";
   }
 
   function delta(now, before) {
@@ -56,8 +64,7 @@ export const STATS_JS = `(() => {
     return '<span class="delta ' + (r > 0 ? "up" : "down") + '" title="' + NF.format(before) + ' sur la période précédente">' + (r > 0 ? "+" : "−") + PCT.format(Math.abs(r)) + "</span>";
   }
 
-  function band(d) {
-    const k = d.kpis, p = d.prev || {};
+  function lede(d) {
     // Point final sans doubler celui d'un mois abrégé (« 1er déc. »)
     const dot = (t) => (t.endsWith(".") ? t : t + ".");
     const span = "Du " + day(d.from) + " au " + day(d.to);
@@ -66,6 +73,20 @@ export const STATS_JS = `(() => {
       : d.prev
         ? span + ", comparé aux " + d.range + " jours précédents."
         : dot(span) + (d.since && d.since > d.from ? " Les mesures ont commencé le " + dot(day(d.since)) : "");
+  }
+
+  // Barres de la courbe (valeur prise dans chaque point de la série)
+  function bars(pts, field, text) {
+    const max = Math.max(1, ...pts.map((x) => x[field]));
+    const chart = $("#chart");
+    chart.innerHTML = pts.map((x, i) => '<span data-i="' + i + '"><i style="height:' + (x[field] ? Math.max(5, (x[field] / max) * 100) : 0).toFixed(1) + '%"></i></span>').join("");
+    chart.setAttribute("aria-label", text);
+    $("#axis").innerHTML = "<span>" + esc(label(pts[0], data.range)) + "</span><span>" + (data.range === 1 ? "maintenant" : "aujourd’hui") + "</span>";
+  }
+
+  function band(d) {
+    const k = d.kpis, p = d.prev || {};
+    lede(d);
     const item = (n, label, before) => "<div><dt>" + label + "</dt><dd>" + NF.format(n) + delta(n, before) + "</dd></div>";
     $("#kpis").innerHTML =
       item(k.visitors, plural(k.visitors, "visiteur", "visiteurs") + ", " + NF.format(k.views) + " " + plural(k.views, "visite", "visites"), p.visitors) +
@@ -74,13 +95,24 @@ export const STATS_JS = `(() => {
       item(k.contacts, plural(k.contacts, "prise de contact", "prises de contact") + ' <span class="nw">(e-mail, LinkedIn)</span>', p.contacts) +
       item(k.questions, plural(k.questions, "question à l’assistant", "questions à l’assistant"), p.questions);
 
-    const pts = d.series;
-    const max = Math.max(1, ...pts.map((x) => x.views));
-    const chart = $("#chart");
-    chart.innerHTML = pts.map((x, i) => '<span data-i="' + i + '"><i style="height:' + (x.views ? Math.max(5, (x.views / max) * 100) : 0).toFixed(1) + '%"></i></span>').join("");
-    const total = pts.reduce((a, x) => a + x.views, 0);
-    chart.setAttribute("aria-label", NF.format(total) + " " + plural(total, "visite", "visites") + (d.range === 1 ? " aujourd’hui, heure par heure." : " sur " + d.range + " jours, jour par jour."));
-    $("#axis").innerHTML = "<span>" + esc(label(pts[0], d.range)) + "</span><span>" + (d.range === 1 ? "maintenant" : "aujourd’hui") + "</span>";
+    const total = d.series.reduce((a, x) => a + x.views, 0);
+    bars(d.series, "views", NF.format(total) + " " + plural(total, "visite", "visites") + (d.range === 1 ? " aujourd’hui, heure par heure." : " sur " + d.range + " jours, jour par jour."));
+  }
+
+  // Vue Musique : auditeurs, écoutes lancées, temps écouté, écoutes jusqu'au bout, partages et Instagram
+  function bandMusic(d) {
+    const k = d.kpis, p = d.prev || {};
+    lede(d);
+    const item = (shown, n, label, before) => "<div><dt>" + label + "</dt><dd>" + shown + delta(n, before) + "</dd></div>";
+    const social = k.shares + k.instagram;
+    $("#kpis").innerHTML =
+      item(NF.format(k.listeners), k.listeners, plural(k.listeners, "auditeur", "auditeurs") + ", " + NF.format(k.visitors) + " " + plural(k.visitors, "visiteur", "visiteurs"), p.listeners) +
+      item(NF.format(k.plays), k.plays, plural(k.plays, "écoute lancée", "écoutes lancées"), p.plays) +
+      item(k.seconds ? duration(k.seconds) : "0", k.seconds, "de son écouté", p.seconds) +
+      item(NF.format(k.done), k.done, plural(k.done, "écoute jusqu’au bout", "écoutes jusqu’au bout") + (k.plays ? ' <span class="nw">(' + PCT.format(k.done / k.plays) + " des écoutes)</span>" : ""), p.done) +
+      item(NF.format(social), social, plural(social, "partage ou clic", "partages et clics") + " vers Instagram", d.prev ? p.shares + p.instagram : null);
+    const total = d.series.reduce((a, x) => a + x.plays, 0);
+    bars(d.series, "plays", NF.format(total) + " " + plural(total, "écoute lancée", "écoutes lancées") + (d.range === 1 ? " aujourd’hui, heure par heure." : " sur " + d.range + " jours, jour par jour."));
   }
 
   const label = (x, r) => (r === 1 ? Number(x.key) + " h" : day(x.key));
@@ -93,9 +125,12 @@ export const STATS_JS = `(() => {
     if (!bar || !data) { if (old) old.remove(); return; }
     const x = data.series[Number(bar.dataset.i)];
     bar.classList.add("on");
-    const text = "<b>" + esc(data.range === 1 ? "De " + Number(x.key) + " h à " + (Number(x.key) + 1) + " h" : day(x.key, LONG)) + "</b><br>" +
-      NF.format(x.views) + " " + plural(x.views, "visite", "visites") +
-      (x.visitors != null ? ", " + NF.format(x.visitors) + " " + plural(x.visitors, "visiteur", "visiteurs") : "");
+    const when = "<b>" + esc(data.range === 1 ? "De " + Number(x.key) + " h à " + (Number(x.key) + 1) + " h" : day(x.key, LONG)) + "</b><br>";
+    const text = vue === "musique"
+      ? when + NF.format(x.plays) + " " + plural(x.plays, "écoute lancée", "écoutes lancées") + (x.seconds ? ", " + duration(x.seconds) + " écoutées" : "") +
+        "<br>" + NF.format(x.views) + " " + plural(x.views, "visite", "visites")
+      : when + NF.format(x.views) + " " + plural(x.views, "visite", "visites") +
+        (x.visitors != null ? ", " + NF.format(x.visitors) + " " + plural(x.visitors, "visiteur", "visiteurs") : "");
     const t = old || document.createElement("div");
     t.className = "tip";
     t.innerHTML = text;
@@ -194,7 +229,7 @@ export const STATS_JS = `(() => {
   }
 
   function audience(d) {
-    return '<section class="block" aria-labelledby="h-audience"><header><h2 id="h-audience">D’où viennent les visiteurs</h2><p>À l’arrivée sur chaque site.</p></header><div class="grid">' +
+    return '<section class="block" aria-labelledby="h-audience"><header><h2 id="h-audience">D’où viennent les visiteurs</h2><p>' + (vue === "musique" ? "À l’arrivée sur le site." : "À l’arrivée sur chaque site.") + '</p></header><div class="grid">' +
       '<div class="panel card"><h3>Provenance</h3>' + rank(d.sources) + "</div>" +
       '<div class="panel card"><h3>Pays</h3>' + rank(d.countries, country, 6) + "<h4>Villes</h4>" + rank(d.cities, city, 5) + "</div>" +
       '<div class="panel card"><h3>Appareils</h3>' + devices(d) + "<h4>Systèmes</h4>" + rank(d.systems, null, 5) + "</div>" +
@@ -212,13 +247,83 @@ export const STATS_JS = `(() => {
       "</div></section>";
   }
 
+  // ---------- Vue Musique ----------
+
+  function tracks(d) {
+    const CAT = Object.fromEntries((d.catalog || []).map((t) => [t.id, t]));
+    const seen = d.tracks.filter((t) => t.plays || t.seconds);
+    const ids = new Set(seen.map((t) => t.key));
+    const cold = (d.catalog || []).filter((t) => !ids.has(t.id));
+    const max = Math.max(1, ...seen.map((t) => t.plays));
+    const head = '<div class="mrow phead" aria-hidden="true"><span>Morceau</span><span>Écoutes lancées</span><span class="c-lis">Auditeurs</span><span class="c-avg">Écoute moyenne</span>' +
+      '<span class="c-done">Jusqu’au bout</span><span class="c-trend">' + (d.range > 1 ? "Tendance" : "") + "</span><span></span></div>";
+    const rows = seen.map((t) => {
+      const c = CAT[t.key] || {};
+      const name = c.title || t.key;
+      const sub = c.title ? [c.style, c.bpm ? c.bpm + " BPM" : ""].filter(Boolean).join(", ") : "Morceau retiré du site";
+      const avg = t.plays ? t.seconds / t.plays : 0;
+      const part = c.duration && avg ? Math.min(1, avg / c.duration) : null;
+      const doneRate = t.plays ? t.done / t.plays : null;
+      const open = expanded.has("m:" + t.key);
+      const summary = name + " : " + t.plays + " " + plural(t.plays, "écoute lancée", "écoutes lancées") + ", " + t.listeners + " " + plural(t.listeners, "auditeur", "auditeurs") +
+        (avg ? ", écoute moyenne " + duration(avg) : "") + (doneRate != null ? ", " + PCT.format(doneRate) + " jusqu’au bout" : "") + ".";
+      const cover = c.cover ? '<img src="' + esc(c.cover) + '" alt="" loading="lazy" width="42" height="42">' : '<span class="ph" aria-hidden="true"></span>';
+      return '<div class="mitem"><button type="button" class="mrow" data-track="' + esc(t.key) + '" aria-expanded="' + open + '" aria-controls="md-' + esc(t.key) + '" aria-label="' + esc(summary + " Afficher le détail.") + '">' +
+        '<span class="tname">' + cover + '<span class="pname"><strong>' + esc(name) + "</strong><span>" + esc(sub) + "</span></span></span>" +
+        '<span class="meter"><b>' + NF.format(t.plays) + '</b><i><span style="width:' + ((t.plays / max) * 100).toFixed(1) + '%"></span></i></span>' +
+        '<span class="num c-lis">' + NF.format(t.listeners) + "</span>" +
+        '<span class="avg c-avg">' + (avg ? "<b>" + duration(avg) + "</b>" + (part != null ? "<span>" + PCT.format(part) + " du morceau</span>" : "") : '<span class="dim">—</span>') + "</span>" +
+        '<span class="num c-done">' + (doneRate != null ? PCT.format(doneRate) : '<span class="dim">—</span>') + "</span>" +
+        '<span class="c-trend">' + (d.range > 1 ? spark(t.series) : "") + "</span>" + CHEVRON + "</button>" +
+        '<div class="pdetail" id="md-' + esc(t.key) + '"' + (open ? "" : " hidden") + ">" +
+        '<div class="mini s-only"><h3>En bref</h3><ol><li class="xs"><span>Auditeurs</span><span>' + NF.format(t.listeners) + "</span></li>" +
+        (avg ? "<li><span>Écoute moyenne</span><span>" + duration(avg) + "</span></li>" : "") +
+        (doneRate != null ? "<li><span>Jusqu’au bout</span><span>" + PCT.format(doneRate) + "</span></li>" : "") + "</ol></div>" +
+        mini("D’où viennent les écoutes", t.sources) + mini("Pays", t.countries, country) + mini("Appareils", t.devices, (k) => DEVICE[k] || k) +
+        '<p class="note">' + (t.seconds ? "Temps écouté au total : " + duration(t.seconds) + ". " : "") +
+        (c.duration ? "Le morceau dure " + duration(c.duration) + ". " : "") +
+        (t.plays > t.listeners && t.listeners ? "Certains auditeurs l’ont écouté plusieurs fois." : "") + "</p></div></div>";
+    }).join("");
+    const coldList = cold.length
+      ? '<details class="cold"><summary>' + cold.length + " " + plural(cold.length, "morceau pas encore écouté", "morceaux pas encore écoutés") + " sur cette période</summary><ul>" +
+        cold.map((t) => "<li>" + esc(t.title) + "</li>").join("") + "</ul></details>"
+      : "";
+    return '<section class="block" aria-labelledby="h-morceaux"><header><h2 id="h-morceaux">Morceaux</h2><p>Une écoute compte quand le son est lancé ; « jusqu’au bout » quand il est écouté jusqu’à la fin.</p></header>' +
+      '<div class="panel">' + (seen.length ? head + rows : '<p class="empty">Aucune écoute sur cette période.</p>') + coldList + "</div></section>";
+  }
+
+  function hours(list) {
+    const max = Math.max(1, ...list);
+    if (!list.some((n) => n)) return '<p class="dim">Rien sur cette période.</p>';
+    return '<div class="hours" role="img" aria-label="Écoutes lancées selon l’heure de la journée, heure de Paris">' +
+      list.map((n, h) => '<span title="' + h + " h : " + NF.format(n) + " " + plural(n, "écoute", "écoutes") + '"><i style="height:' + (n ? Math.max(4, (n / max) * 100) : 0).toFixed(1) + '%"></i></span>').join("") +
+      '</div><div class="haxis" aria-hidden="true"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>23 h</span></div>';
+  }
+
+  function listening(d) {
+    const k = d.kpis;
+    const rate = k.visitors ? Math.min(1, k.listeners / k.visitors) : 0;
+    const perListener = k.listeners ? k.seconds / k.listeners : 0;
+    return '<section class="block" aria-labelledby="h-ecoute"><header><h2 id="h-ecoute">Écoute et actions</h2></header><div class="grid">' +
+      '<div class="panel card"><h3>Qui lance un son</h3><div class="pair"><div><p class="big">' + (k.visitors ? PCT.format(rate) : "—") + "</p><p>des visiteurs lancent un son</p></div>" +
+      '<div><p class="big">' + (perListener ? duration(perListener) : "—") + "</p><p>d’écoute par auditeur</p></div></div></div>" +
+      '<div class="panel card"><h3>Heures des écoutes</h3>' + hours(d.hours || []) + "</div>" +
+      '<div class="panel card"><h3>Actions des visiteurs</h3>' + rank(d.actions, (key) => MACTION[key] || key) + "</div>" +
+      "</div></section>";
+  }
+
   function render(d) {
     data = d;
     document.body.classList.remove("locked");
     document.body.classList.add("in");
     tabs();
-    band(d);
-    $("#main").innerHTML = projects(d) + sections(d) + audience(d) + actions(d);
+    if (vue === "musique") {
+      bandMusic(d);
+      $("#main").innerHTML = tracks(d) + listening(d) + audience(d);
+    } else {
+      band(d);
+      $("#main").innerHTML = projects(d) + sections(d) + audience(d) + actions(d);
+    }
     if (d.since) {
       let p = $("#since");
       if (!p) { p = document.createElement("p"); p.id = "since"; $("#foot").appendChild(p); }
@@ -261,10 +366,13 @@ export const STATS_JS = `(() => {
 
   async function load() {
     try {
-      const res = await fetch("/app/api/stats?range=" + range, { cache: "no-store" });
+      const asked = vue;
+      const res = await fetch("/app/api/stats?range=" + range + (vue === "musique" ? "&site=musique" : ""), { cache: "no-store" });
+      if (asked !== vue) return; // vue changée pendant le chargement
       if (res.status === 401) return login("start");
       if (!res.ok) throw new Error("HTTP " + res.status);
-      render(await res.json());
+      const json = await res.json();
+      if (asked === vue) render(json);
     } catch (e) {
       if (!data) $("#lede").textContent = "Fréquentation indisponible pour le moment. Réessaie dans un instant.";
     }
@@ -280,6 +388,19 @@ export const STATS_JS = `(() => {
       try { localStorage.setItem("statut-periode", String(range)); } catch (err) {}
       tabs();
       load();
+    } else if (b.dataset.vue) {
+      if (b.dataset.vue === vue) return;
+      vue = b.dataset.vue;
+      try { localStorage.setItem("statut-vue", vue); } catch (err) {}
+      tabs();
+      $("#lede").textContent = "Chargement…";
+      load();
+    } else if (b.dataset.track) {
+      const id = b.dataset.track;
+      const open = b.getAttribute("aria-expanded") !== "true";
+      b.setAttribute("aria-expanded", String(open));
+      $("#md-" + CSS.escape(id)).hidden = !open;
+      if (open) expanded.add("m:" + id); else expanded.delete("m:" + id);
     } else if (b.dataset.project) {
       const id = b.dataset.project;
       const open = b.getAttribute("aria-expanded") !== "true";

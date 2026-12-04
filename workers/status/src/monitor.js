@@ -3,7 +3,7 @@
 // vérification) pour le tracé et les courbes de temps de réponse. Une seule instance (« main »).
 import { DurableObject } from "cloudflare:workers";
 import { FAILS_BEFORE_ALERT, SERVICES } from "./services.js";
-import { parisTime, sha256hex, splitRoute } from "./audience.js";
+import { MUSIC, parisTime, sha256hex, splitRoute } from "./audience.js";
 
 const HTTP = new Set(SERVICES.filter((s) => !s.type || s.type === "http").map((s) => s.id));
 
@@ -12,7 +12,7 @@ const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
 
 // Fréquentation : plafonds pour qu'un robot ne puisse pas épuiser les écritures gratuites du jour
 const PER_IP_PER_DAY = 200; // mesures par adresse IP et par jour
-const PER_DAY = 3000; // mesures par jour, tous visiteurs confondus
+const PER_DAY = 6000; // mesures par jour, tous visiteurs et tous sites confondus (site de musique compris)
 const SESSION_TTL = 180 * DAY;
 const toB64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
@@ -172,6 +172,9 @@ export class Monitor extends DurableObject {
   // Dimensions enregistrées (table aud) : views/visitors par site ; country, city, ref, device, os,
   // hour à l'arrivée ; sv/su/st = vues, visiteurs et secondes par rubrique ; pv/pu/pt = idem par
   // projet, avec p.ref, p.country et p.device (« projet|valeur ») ; event = actions.
+  // Site de musique : listeners = auditeurs uniques du jour ; lu = auditeurs par morceau ; lt = secondes
+  // écoutées par morceau ; ph = heure des lectures ; l.ref, l.country, l.device = origine des lectures
+  // (« morceau|valeur ») ; les lectures et les écoutes jusqu'au bout sont des actions (play:…, done:…).
   async hit(h, now) {
     if (h.session && (await this.sessionOk(h.session, now))) return "owner";
     const { day, hour } = parisTime(now);
@@ -184,7 +187,7 @@ export class Monitor extends DurableObject {
     if (h.kind === "view") {
       this.count(day, site, "views", "");
       if (first(`v|${site}`)) this.count(day, site, "visitors", "");
-      if (first("v|*")) this.count(day, "*", "visitors", "");
+      if (site !== MUSIC && first("v|*")) this.count(day, "*", "visitors", "");
       const dims = { country: h.country, city: h.city, ref: h.ref, device: h.device, os: h.os, hour };
       for (const [dim, key] of Object.entries(dims)) if (key) this.count(day, site, dim, key);
     }
@@ -206,6 +209,17 @@ export class Monitor extends DurableObject {
       this.count(day, site, project ? "pt" : "st", project || section, seconds);
     }
     for (const e of h.events) this.count(day, site, "event", e);
+    for (const e of h.events) {
+      if (!e.startsWith("play:")) continue;
+      const track = e.slice(5);
+      if (first(`l|${site}`)) this.count(day, site, "listeners", "");
+      if (first(`lu|${site}|${track}`)) this.count(day, site, "lu", track);
+      this.count(day, site, "ph", hour);
+      for (const [dim, key] of [["l.ref", h.ref], ["l.country", h.country], ["l.device", h.device]]) {
+        if (key) this.count(day, site, dim, `${track}|${key}`);
+      }
+    }
+    for (const [track, seconds] of h.listen || []) this.count(day, site, "lt", track, seconds);
     return "ok";
   }
 
@@ -221,12 +235,13 @@ export class Monitor extends DurableObject {
       this.sql.exec(`SELECT site, dim, key, SUM(n) AS n FROM aud WHERE day BETWEEN ? AND ?${only} GROUP BY site, dim, key`, a, b).toArray();
     const rows = totalsBetween(from, to);
     // Comparaison avec la période précédente seulement si elle a été mesurée en entier
-    const since = this.sql.exec("SELECT MIN(day) AS d FROM aud").toArray()[0]?.d ?? null;
+    const since = this.sql.exec("SELECT MIN(day) AS d FROM aud WHERE site != ?", MUSIC).toArray()[0]?.d ?? null;
     const compare = range > 1 && since !== null && since <= dayAgo(2 * range - 1);
     const prevRows = compare ? totalsBetween(dayAgo(2 * range - 1), dayAgo(range), " AND dim IN ('views', 'visitors', 'pv', 'event')") : [];
 
-    // Outils de calcul : « site » vide = tous les sites (hors la ligne « * » des visiteurs uniques)
-    const pick = (list, dim, site) => list.filter((r) => r.dim === dim && (site ? r.site === site : r.site !== "*"));
+    // Outils de calcul : « site » vide = tous les sites (hors la ligne « * » des visiteurs uniques et hors
+    // le site de musique, qui a son propre tableau)
+    const pick = (list, dim, site) => list.filter((r) => r.dim === dim && (site ? r.site === site : r.site !== "*" && r.site !== MUSIC));
     const total = (list, dim, site) => pick(list, dim, site).reduce((a, r) => a + r.n, 0);
     const byKey = (list, dim, site) => {
       const acc = {};
@@ -273,7 +288,7 @@ export class Monitor extends DurableObject {
       ).toArray();
       series = days.map((day) => ({
         key: day,
-        views: perDay.filter((r) => r.day === day && r.dim === "views").reduce((a, r) => a + r.n, 0),
+        views: perDay.filter((r) => r.day === day && r.dim === "views" && r.site !== MUSIC).reduce((a, r) => a + r.n, 0),
         visitors: perDay.find((r) => r.day === day && r.dim === "visitors" && r.site === "*")?.n || 0,
       }));
     }
@@ -287,7 +302,7 @@ export class Monitor extends DurableObject {
     const countries = byProject("p.country");
     const devices = byProject("p.device");
     const perProjectDay = range > 1
-      ? this.sql.exec("SELECT day, key, SUM(n) AS n FROM aud WHERE day BETWEEN ? AND ? AND dim = 'pv' GROUP BY day, key", from, to).toArray()
+      ? this.sql.exec("SELECT day, key, SUM(n) AS n FROM aud WHERE day BETWEEN ? AND ? AND dim = 'pv' AND site != ? GROUP BY day, key", from, to, MUSIC).toArray()
       : [];
     const ids = new Set([...Object.keys(pv), ...Object.keys(pt)]);
     for (const k of Object.keys(events)) {
@@ -342,6 +357,134 @@ export class Monitor extends DurableObject {
       systems: ranked(byKey(rows, "os")),
       actions: ranked(actions),
       questionTypes: ranked(questionTypes),
+    };
+  }
+
+  // Site de musique sur 1, 7, 30 ou 90 jours : visites, auditeurs, lectures, temps d'écoute et écoutes
+  // jusqu'au bout, par morceau, avec l'origine des écoutes ; comparé à la période précédente.
+  music(range, now) {
+    const [y, mo, d] = parisTime(now).day.split("-").map(Number);
+    const dayAgo = (n) => new Date(Date.UTC(y, mo - 1, d - n, 12)).toISOString().slice(0, 10);
+    const days = Array.from({ length: range }, (_, i) => dayAgo(range - 1 - i));
+    const from = days[0];
+    const to = days[range - 1];
+    const between = (a, b) => this.sql.exec("SELECT dim, key, SUM(n) AS n FROM aud WHERE site = ? AND day BETWEEN ? AND ? GROUP BY dim, key", MUSIC, a, b).toArray();
+    const rows = between(from, to);
+    const since = this.sql.exec("SELECT MIN(day) AS d FROM aud WHERE site = ?", MUSIC).toArray()[0]?.d ?? null;
+    const compare = range > 1 && since !== null && since <= dayAgo(2 * range - 1);
+
+    const byKey = (list, dim) => {
+      const acc = {};
+      for (const r of list) if (r.dim === dim) acc[r.key] = (acc[r.key] || 0) + r.n;
+      return acc;
+    };
+    const total = (list, dim) => list.reduce((a, r) => a + (r.dim === dim ? r.n : 0), 0);
+    const ranked = (obj, limit = 12) => Object.entries(obj).map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n).slice(0, limit);
+    // Actions « play:morceau » → { morceau: n }
+    const perTrack = (list, action) => {
+      const acc = {};
+      for (const [k, n] of Object.entries(byKey(list, "event"))) {
+        if (k.startsWith(`${action}:`)) acc[k.slice(action.length + 1)] = (acc[k.slice(action.length + 1)] || 0) + n;
+      }
+      return acc;
+    };
+    const sum = (obj) => Object.values(obj).reduce((a, n) => a + n, 0);
+    const actionTotal = (list, action) => {
+      let n = 0;
+      for (const [k, v] of Object.entries(byKey(list, "event"))) if (k === action || k.startsWith(`${action}:`)) n += v;
+      return n;
+    };
+    const kpis = (list) => ({
+      visitors: total(list, "visitors"),
+      views: total(list, "views"),
+      listeners: total(list, "listeners"),
+      plays: sum(perTrack(list, "play")),
+      seconds: total(list, "lt"),
+      done: sum(perTrack(list, "done")),
+      shares: actionTotal(list, "share"),
+      instagram: actionTotal(list, "instagram") + actionTotal(list, "dm"),
+    });
+
+    // Courbe : lectures et visites par heure aujourd'hui, sinon par jour (avec le temps d'écoute)
+    let series;
+    if (range === 1) {
+      const views = byKey(rows, "hour");
+      const plays = byKey(rows, "ph");
+      const current = Number(parisTime(now).hour);
+      series = Array.from({ length: current + 1 }, (_, h) => {
+        const key = String(h).padStart(2, "0");
+        return { key, views: views[key] || 0, plays: plays[key] || 0 };
+      });
+    } else {
+      const perDay = this.sql.exec(
+        "SELECT day, dim, SUM(n) AS n FROM aud WHERE site = ? AND day BETWEEN ? AND ? AND (dim IN ('views', 'visitors', 'lt') OR (dim = 'event' AND key LIKE 'play:%')) GROUP BY day, dim",
+        MUSIC, from, to,
+      ).toArray();
+      const at = (day, dim) => perDay.find((r) => r.day === day && r.dim === dim)?.n || 0;
+      series = days.map((day) => ({ key: day, views: at(day, "views"), visitors: at(day, "visitors"), plays: at(day, "event"), seconds: at(day, "lt") }));
+    }
+
+    // Morceaux : lectures, auditeurs, temps écouté, écoutes jusqu'au bout, tendance et origine des lectures
+    const plays = perTrack(rows, "play");
+    const done = perTrack(rows, "done");
+    const lu = byKey(rows, "lu");
+    const lt = byKey(rows, "lt");
+    const split = (dim) => {
+      const acc = {};
+      for (const r of rows) {
+        if (r.dim !== dim) continue;
+        const i = r.key.indexOf("|");
+        const id = r.key.slice(0, i);
+        acc[id] ??= {};
+        acc[id][r.key.slice(i + 1)] = (acc[id][r.key.slice(i + 1)] || 0) + r.n;
+      }
+      return acc;
+    };
+    const refs = split("l.ref");
+    const countries = split("l.country");
+    const devices = split("l.device");
+    const perTrackDay = range > 1
+      ? this.sql.exec("SELECT day, key, SUM(n) AS n FROM aud WHERE site = ? AND day BETWEEN ? AND ? AND dim = 'event' AND key LIKE 'play:%' GROUP BY day, key", MUSIC, from, to).toArray()
+      : [];
+    const tracks = [...new Set([...Object.keys(plays), ...Object.keys(lt)])]
+      .map((id) => ({
+        key: id,
+        plays: plays[id] || 0,
+        listeners: lu[id] || 0,
+        seconds: lt[id] || 0,
+        done: done[id] || 0,
+        series: days.length > 1 ? days.map((day) => perTrackDay.find((r) => r.day === day && r.key === `play:${id}`)?.n || 0) : [],
+        sources: ranked(refs[id] || {}, 5),
+        countries: ranked(countries[id] || {}, 5),
+        devices: ranked(devices[id] || {}, 3),
+      }))
+      .sort((a, b) => b.plays - a.plays || b.seconds - a.seconds);
+
+    // Heures des lectures (journées de Paris) et actions autres que les lectures
+    const ph = byKey(rows, "ph");
+    const hours = Array.from({ length: 24 }, (_, h) => ph[String(h).padStart(2, "0")] || 0);
+    const actions = {};
+    for (const [k, n] of Object.entries(byKey(rows, "event"))) {
+      const base = k.split(":")[0];
+      if (base !== "play" && base !== "done") actions[base] = (actions[base] || 0) + n;
+    }
+
+    return {
+      range,
+      from,
+      to,
+      since,
+      kpis: kpis(rows),
+      prev: compare ? { from: dayAgo(2 * range - 1), to: dayAgo(range), ...kpis(between(dayAgo(2 * range - 1), dayAgo(range))) } : null,
+      series,
+      tracks,
+      hours,
+      sources: ranked(byKey(rows, "ref")),
+      countries: ranked(byKey(rows, "country")),
+      cities: ranked(byKey(rows, "city")),
+      devices: ranked(byKey(rows, "device")),
+      systems: ranked(byKey(rows, "os")),
+      actions: ranked(actions),
     };
   }
 

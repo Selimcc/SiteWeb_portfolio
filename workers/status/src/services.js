@@ -26,6 +26,7 @@ export const SERVICES = [
 
   // Musique
   { id: "miles", name: "Miles", desc: "Ma page d'artiste DJ", group: "Musique", url: "https://miles.moxi.fan/", link: "https://miles.moxi.fan" },
+  { id: "miles-bpm", name: "MILES.BPM", desc: "Mes sons en écoute, miles.selim.ovh", group: "Musique", url: "https://miles.selim.ovh/", contains: "MILES.BPM", link: "https://miles.selim.ovh" },
 
   // Infrastructure
   { id: "mail", name: "Messagerie contact@selim.ovh", desc: "Mails reçus via Cloudflare Email Routing", group: "Infrastructure", type: "dns-mx", domain: "selim.ovh" },

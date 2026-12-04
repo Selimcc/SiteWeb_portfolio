@@ -161,6 +161,26 @@ async function scriptCsp() {
 const json = (data, headers = {}, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
 
+// Morceaux en ligne sur le site de musique (titre, style, durée, pochette), lus sur son site.json.
+const MUSIC_SITE = "https://miles.selim.ovh";
+async function musicCatalog() {
+  try {
+    const res = await fetch(`${MUSIC_SITE}/site.json`, { cf: { cacheTtl: 300, cacheEverything: true }, signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return [];
+    const site = await res.json();
+    return (site.sons || []).map((s) => ({
+      id: String(s.id || ""),
+      title: String(s.titre || s.id || ""),
+      style: String(s.style || ""),
+      bpm: Number(s.bpm) || null,
+      duration: Number(s.duree) || null,
+      cover: s.pochette ? `${MUSIC_SITE}/${String(s.pochette).replace(/^\/+/, "")}` : null,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 // ---------- Fréquentation et espace privé (/app/api/…) ----------
 const SESSION = "__Host-statut"; // jeton de session, illisible par la page
 const FLAG = "__Host-statut-ui"; // indique seulement à la page qu'il faut charger l'espace privé
@@ -201,7 +221,7 @@ async function api(req, env, url, now) {
         site,
         ip: req.headers.get("cf-connecting-ip") || "",
         ua,
-        // pays, provenance et appareil servent aussi au détail par projet ; ville et système à l'arrivée seulement
+        // pays, provenance et appareil servent aussi au détail par projet et par morceau ; ville et système à l'arrivée seulement
         country: cf.country || "XX",
         ref: source(hit.referrer, site),
         device: device(ua),
@@ -243,7 +263,12 @@ async function api(req, env, url, now) {
   if (route === "stats" && req.method === "GET") {
     if (!(await m.sessionOk(cookie(req, SESSION), now))) return json({ error: "login" }, NO_STORE, 401);
     const asked = Number(url.searchParams.get("range"));
-    return json(await m.stats([1, 7, 30, 90].includes(asked) ? asked : 7, now), NO_STORE);
+    const range = [1, 7, 30, 90].includes(asked) ? asked : 7;
+    if (url.searchParams.get("site") === "musique") {
+      const [stats, catalog] = await Promise.all([m.music(range, now), musicCatalog()]);
+      return json({ ...stats, catalog }, NO_STORE);
+    }
+    return json(await m.stats(range, now), NO_STORE);
   }
 
   return json({ error: "introuvable" }, NO_STORE, 404);
