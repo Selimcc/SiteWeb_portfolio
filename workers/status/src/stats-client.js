@@ -435,19 +435,25 @@ export const STATS_JS = `(() => {
 
   // ---------- En direct : chaque mesure arrive par WebSocket et met le tableau à jour sans relire la base ----------
 
-  let ws = null, wsTry = 0, later = null, redraw = null;
+  let ws = null, wsTry = 0, resync = false, later = null, redraw = null;
   const liveNow = new Map(); // auditeurs en cours : empreinte courte → fin de validité (horloge de la page)
 
   function connect() {
     if (ws || !data) return;
     try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/app/api/live"); } catch (e) { ws = null; return; }
-    ws.onopen = () => { wsTry = 0; liveView(); };
+    ws.onopen = () => {
+      wsTry = 0;
+      if (resync) { resync = false; load(); } // rattrape les mesures arrivées pendant la coupure
+      liveView();
+    };
     ws.onmessage = (e) => { let ev = null; try { ev = JSON.parse(e.data); } catch (err) { return; } onLive(ev); };
-    // Connexion perdue (mise à jour du service, réseau) : on recharge, ce qui reconnecte et rattrape les mesures manquées
+    // Connexion perdue (mise à jour du service, réseau) : nouvel essai de plus en plus espacé, sans relire
+    // la base à chaque fois ; en attendant, la page se recharge toutes les 2 minutes comme avant.
     ws.onclose = () => {
       ws = null;
+      resync = true;
       liveView();
-      if (data) setTimeout(() => { if (data && !ws) load(); }, Math.min(30000, 1000 * Math.pow(2, wsTry++)));
+      if (data) setTimeout(connect, Math.min(60000, 1000 * Math.pow(2, wsTry++)));
     };
   }
   setInterval(() => { if (ws && ws.readyState === 1) ws.send("ping"); }, 45000);
