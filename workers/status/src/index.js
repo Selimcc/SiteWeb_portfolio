@@ -233,6 +233,14 @@ async function api(req, env, url, now) {
     return new Response(null, { status: 204, headers: NO_STORE });
   }
 
+  // En direct : WebSocket ouvert par le tableau de bord (même origine, session valide), relayé au Durable Object
+  if (route === "live" && req.method === "GET") {
+    if ((req.headers.get("upgrade") || "").toLowerCase() !== "websocket") return json({ error: "websocket" }, NO_STORE, 426);
+    if (req.headers.get("origin") !== url.origin) return json({ error: "origin" }, NO_STORE, 403);
+    if (!(await m.sessionOk(cookie(req, SESSION), now))) return json({ error: "login" }, NO_STORE, 401);
+    return m.fetch(req);
+  }
+
   // Espace privé : requêtes de la page elle-même uniquement (protection CSRF), jamais mises en cache
   if (req.method === "POST" && req.headers.get("origin") !== url.origin) return json({ error: "origin" }, NO_STORE, 403);
 

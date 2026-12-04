@@ -48,7 +48,7 @@ test("provenance lisible", () => {
 
 test("beacon : arrivée, rubriques, temps passé et actions filtrées", () => {
   assert.deepEqual(parseHit('{"k":"view","r":"https://lnkd.in/x","p":"projets/shred"}'), {
-    kind: "view", referrer: "https://lnkd.in/x", pages: ["projets/shred"], time: [], events: [], listen: [],
+    kind: "view", referrer: "https://lnkd.in/x", pages: ["projets/shred"], time: [], events: [], listen: [], active: null,
   });
   const more = parseHit(JSON.stringify({
     k: "more",
@@ -83,4 +83,11 @@ test("site de musique : morceau lancé, écouté jusqu'au bout, secondes écout�
   assert.deepEqual(hit.events, ["play:black-widow", "done:black-widow", "share:black-widow", "instagram", "dm", "request:black-widow"]);
   assert.deepEqual(hit.listen, [["black-widow", 62], ["blackwidow", 3], ["autre", 1800]]);
   assert.deepEqual(hit.pages, []);
+});
+
+test("site de musique : en écoute ou écoute arrêtée", () => {
+  assert.equal(parseHit('{"k":"more","l":{"black-widow":15},"a":1}').active, true);
+  assert.equal(parseHit('{"k":"more","l":{},"a":0}').active, false);
+  assert.equal(parseHit('{"k":"more","a":"1"}').active, null);
+  assert.equal(parseHit('{"k":"more"}').active, null);
 });

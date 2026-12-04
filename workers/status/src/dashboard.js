@@ -44,6 +44,11 @@ h1{font-size:clamp(2rem,4.6vw,3.1rem);line-height:1.04;font-weight:650;letter-sp
 .tabs button[aria-pressed=true]{background:#fff;color:var(--ink)}
 .tabs button:focus-visible{outline:2px solid var(--signal)}
 .ctrl{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.live{display:inline-flex;align-items:center;gap:9px;margin-top:12px;font-size:13.5px;color:rgba(255,255,255,.82)}
+.live[hidden]{display:none}
+.live i{width:8px;height:8px;border-radius:50%;background:#4ADE80;animation:pouls 2s ease-out infinite}
+.live.idle i{background:rgba(255,255,255,.42);animation:none}
+@keyframes pouls{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
 .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:28px;border-top:1px solid rgba(255,255,255,.13)}
 .kpis>div{padding:18px 16px 2px 0;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:6px}
 .kpis dd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:clamp(1.9rem,3.3vw,2.6rem);font-weight:650;letter-spacing:-.03em;line-height:1}
@@ -199,7 +204,7 @@ button.mrow:focus-visible{outline:2px solid var(--signal);outline-offset:-2px}
   .pdetail{grid-template-columns:1fr;gap:14px}
   .mini li.xs{display:flex}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.live i{animation:none}}
 `;
 
 export const DASHBOARD_HTML = `<!doctype html>
@@ -223,7 +228,7 @@ export const DASHBOARD_HTML = `<!doctype html>
       <span class="links"><a href="/">État des services</a><a href="/app/frequentation" aria-current="page" class="hide-s">Fréquentation</a><button id="logout" type="button">Se déconnecter</button></span>
     </nav>
     <div class="intro">
-      <div><h1 id="titre">Fréquentation</h1><p class="lede" id="lede">Chargement…</p></div>
+      <div><h1 id="titre">Fréquentation</h1><p class="lede" id="lede">Chargement…</p><p class="live" id="live" role="status" hidden><i aria-hidden="true"></i><span></span></p></div>
       <div class="ctrl"><div class="tabs" id="vues" role="group" aria-label="Sites"></div><div class="tabs" id="tabs" role="group" aria-label="Période"></div></div>
     </div>
     <dl class="kpis" id="kpis"></dl>
@@ -241,4 +246,4 @@ export const DASHBOARD_HTML = `<!doctype html>
 </html>`;
 
 export const DASHBOARD_CSP =
-  "default-src 'none'; script-src 'self' https://www.selim.ovh; style-src 'unsafe-inline'; img-src 'self' data: https://miles.selim.ovh; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  "default-src 'none'; script-src 'self' https://www.selim.ovh; style-src 'unsafe-inline'; img-src 'self' data: https://miles.selim.ovh; font-src 'self'; connect-src 'self' wss://status.selim.ovh; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";

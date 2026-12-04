@@ -103,7 +103,7 @@ export const splitRoute = (route) => {
 const cleanId = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
 
 // Corps du beacon : { k: "view" | "more", r: referrer, p: rubriques ouvertes, t: { rubrique: secondes }, e: actions,
-// l: { morceau: secondes écoutées } (site de musique) }
+// l: { morceau: secondes écoutées }, a: 1 (le son joue) ou 0 (écoute arrêtée) (site de musique) }
 export function parseHit(text) {
   let b;
   try {
@@ -129,6 +129,7 @@ export function parseHit(text) {
     time,
     events: list(b.e).filter((e) => typeof e === "string" && EVENT.test(e)).slice(0, 10),
     listen,
+    active: b.a === 1 ? true : b.a === 0 ? false : null,
   };
 }
 

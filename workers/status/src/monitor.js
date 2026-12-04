@@ -11,8 +11,10 @@ const DAY = 86400000;
 const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
 
 // Fréquentation : plafonds pour qu'un robot ne puisse pas épuiser les écritures gratuites du jour
-const PER_IP_PER_DAY = 200; // mesures par adresse IP et par jour
-const PER_DAY = 6000; // mesures par jour, tous visiteurs et tous sites confondus (site de musique compris)
+// (le plan Free en permet 100 000 ; la surveillance des services en utilise environ 10 000)
+const PER_IP_PER_DAY = 500; // mesures par adresse IP et par jour (une écoute envoie ses secondes toutes les 15 s)
+const WRITES_PER_DAY = 60000; // lignes écrites par jour pour la fréquentation, tous sites confondus
+const LIVE_TTL = 40000; // un auditeur sans nouvelle mesure depuis 40 s n'est plus compté « en écoute »
 const SESSION_TTL = 180 * DAY;
 const toB64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
@@ -39,6 +41,56 @@ export class Monitor extends DurableObject {
       PRIMARY KEY (day, site, dim, key))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS seen (day TEXT NOT NULL, h TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, h))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS sessions (h TEXT PRIMARY KEY, exp INTEGER NOT NULL)`);
+    // Auditeurs en cours (en mémoire seulement, perdus quand l'objet se met en veille) : empreinte → fin de validité
+    this.live = new Map();
+    this.written = 0;
+    // Le tableau de bord envoie « ping » pour garder sa connexion : réponse sans réveiller l'objet
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  // ---------- En direct : le tableau de bord connecté reçoit chaque mesure comptée (WebSocket) ----------
+
+  async fetch(req) {
+    if ((req.headers.get("upgrade") || "").toLowerCase() !== "websocket") return new Response("WebSocket attendu", { status: 426 });
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], ["live"]);
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  webSocketMessage() {
+    // rien à recevoir : le tableau de bord ne fait qu'écouter
+  }
+
+  webSocketClose(ws, code) {
+    try {
+      ws.close(code, "fin");
+    } catch {
+      // déjà fermé
+    }
+  }
+
+  broadcast(data) {
+    const sockets = this.ctx.getWebSockets("live");
+    if (!sockets.length) return;
+    const text = JSON.stringify(data);
+    for (const ws of sockets) {
+      try {
+        ws.send(text);
+      } catch {
+        // connexion perdue : le navigateur se reconnecte seul
+      }
+    }
+  }
+
+  // Auditeurs en cours : [début de l'empreinte du jour, temps restant en ms]. Le tableau de bord garde
+  // sa propre liste, ce qui couvre la mise en veille de l'objet entre deux mesures.
+  presence(now) {
+    const out = [];
+    for (const [k, until] of this.live) {
+      if (until <= now) this.live.delete(k);
+      else out.push([k.slice(0, 12), until - now]);
+    }
+    return out;
   }
 
   meta(keys) {
@@ -147,15 +199,23 @@ export class Monitor extends DurableObject {
 
   // ---------- Fréquentation ----------
 
-  count(day, site, dim, key, n = 1) {
-    this.sql.exec(
-      "INSERT INTO aud (day, site, dim, key, n) VALUES (?, ?, ?, ?, ?) ON CONFLICT(day, site, dim, key) DO UPDATE SET n = n + excluded.n",
-      day, site, dim, key, n,
-    );
+  // Les écritures de la mesure en cours sont comptées (this.written) pour le plafond du jour
+  wrote(cursor) {
+    this.written += cursor.rowsWritten > 0 ? cursor.rowsWritten : 1;
   }
 
-  bump(day, h) {
-    return this.sql.exec("INSERT INTO seen (day, h, n) VALUES (?, ?, 1) ON CONFLICT(day, h) DO UPDATE SET n = n + 1 RETURNING n", day, h).one().n;
+  count(day, site, dim, key, n = 1) {
+    this.wrote(this.sql.exec(
+      "INSERT INTO aud (day, site, dim, key, n) VALUES (?, ?, ?, ?, ?) ON CONFLICT(day, site, dim, key) DO UPDATE SET n = n + excluded.n",
+      day, site, dim, key, n,
+    ));
+  }
+
+  bump(day, h, n = 1) {
+    const cursor = this.sql.exec("INSERT INTO seen (day, h, n) VALUES (?, ?, ?) ON CONFLICT(day, h) DO UPDATE SET n = n + excluded.n RETURNING n", day, h, n);
+    const total = cursor.one().n;
+    this.wrote(cursor);
+    return total;
   }
 
   salt(day) {
@@ -179,17 +239,28 @@ export class Monitor extends DurableObject {
     if (h.session && (await this.sessionOk(h.session, now))) return "owner";
     const { day, hour } = parisTime(now);
     const salt = this.salt(day);
-    if (this.bump(day, "*") > PER_DAY) return "cap";
-    if (this.bump(day, `ip|${await sha256hex(`${salt}|${h.ip}`)}`) > PER_IP_PER_DAY) return "cap";
+    const ip = `ip|${await sha256hex(`${salt}|${h.ip}`)}`;
     const visitor = await sha256hex(`${salt}|${h.ip}|${h.ua}`);
+    // Plus aucune attente jusqu'à la fin : les mesures ne s'entremêlent pas et this.written reste juste.
+    // Plafonds lus avant d'écrire, pour qu'une mesure refusée n'écrive rien.
+    const used = Object.fromEntries(this.sql.exec("SELECT h, n FROM seen WHERE day = ? AND h IN ('*w', ?)", day, ip).toArray().map((r) => [r.h, r.n]));
+    if ((used["*w"] || 0) >= WRITES_PER_DAY || (used[ip] || 0) >= PER_IP_PER_DAY) return "cap";
+    this.written = 0;
+    this.bump(day, ip);
     const first = (key) => this.bump(day, `${key}|${visitor}`) === 1; // premier passage du jour pour ce visiteur
     const site = h.site;
+    // Ce qui est envoyé en direct au tableau de bord : de quoi mettre ses chiffres à jour sans relire la base
+    const ev = { s: site, day, h: hour, r: h.ref, c: h.country, dev: h.device };
     if (h.kind === "view") {
       this.count(day, site, "views", "");
-      if (first(`v|${site}`)) this.count(day, site, "visitors", "");
+      ev.v = 1;
+      ev.nv = first(`v|${site}`);
+      if (ev.nv) this.count(day, site, "visitors", "");
       if (site !== MUSIC && first("v|*")) this.count(day, "*", "visitors", "");
       const dims = { country: h.country, city: h.city, ref: h.ref, device: h.device, os: h.os, hour };
       for (const [dim, key] of Object.entries(dims)) if (key) this.count(day, site, dim, key);
+      if (h.city) ev.city = h.city;
+      if (h.os) ev.os = h.os;
     }
     for (const route of h.pages) {
       const { section, project } = splitRoute(route);
@@ -209,17 +280,45 @@ export class Monitor extends DurableObject {
       this.count(day, site, project ? "pt" : "st", project || section, seconds);
     }
     for (const e of h.events) this.count(day, site, "event", e);
+    ev.p = [];
+    ev.nlt = [];
+    ev.d = [];
+    ev.a = [];
     for (const e of h.events) {
-      if (!e.startsWith("play:")) continue;
-      const track = e.slice(5);
-      if (first(`l|${site}`)) this.count(day, site, "listeners", "");
-      if (first(`lu|${site}|${track}`)) this.count(day, site, "lu", track);
+      const [base, track] = e.split(":");
+      if (base !== "play" || !track) {
+        if (base === "done") {
+          if (track) ev.d.push(track);
+        } else if (base !== "play") ev.a.push(base);
+        continue;
+      }
+      ev.p.push(track);
+      if (first(`l|${site}`)) {
+        this.count(day, site, "listeners", "");
+        ev.nl = true;
+      }
+      if (first(`lu|${site}|${track}`)) {
+        this.count(day, site, "lu", track);
+        ev.nlt.push(track);
+      }
       this.count(day, site, "ph", hour);
       for (const [dim, key] of [["l.ref", h.ref], ["l.country", h.country], ["l.device", h.device]]) {
         if (key) this.count(day, site, dim, `${track}|${key}`);
       }
     }
     for (const [track, seconds] of h.listen || []) this.count(day, site, "lt", track, seconds);
+    ev.l = h.listen || [];
+
+    // Site de musique : qui écoute en ce moment (un son lancé ou des secondes reçues, jusqu'au signal de fin)
+    if (site === MUSIC) {
+      if (h.active === false) {
+        this.live.delete(visitor);
+        ev.off = visitor.slice(0, 12);
+      } else if (ev.p.length || h.active === true) this.live.set(visitor, now + LIVE_TTL);
+      ev.live = this.presence(now);
+    }
+    this.bump(day, "*w", this.written + 1); // + 1 : cette ligne elle-même
+    this.broadcast(ev);
     return "ok";
   }
 
@@ -485,6 +584,7 @@ export class Monitor extends DurableObject {
       devices: ranked(byKey(rows, "device")),
       systems: ranked(byKey(rows, "os")),
       actions: ranked(actions),
+      live: this.presence(now),
     };
   }
 

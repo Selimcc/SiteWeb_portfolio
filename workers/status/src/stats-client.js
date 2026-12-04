@@ -45,6 +45,7 @@ export const STATS_JS = `(() => {
   let vue = "pro";
   try { vue = localStorage.getItem("statut-vue") === "musique" ? "musique" : "pro"; } catch (e) {}
   let data = null;
+  let lastLoad = 0;
   const expanded = new Set();
 
   // ---------- Bandeau : période, chiffres clés, courbe ----------
@@ -314,6 +315,7 @@ export const STATS_JS = `(() => {
 
   function render(d) {
     data = d;
+    if (vue === "musique" && d.live) addListening(d.live);
     document.body.classList.remove("locked");
     document.body.classList.add("in");
     tabs();
@@ -343,6 +345,7 @@ export const STATS_JS = `(() => {
 
   function login(step, error) {
     data = null;
+    if (ws) { try { ws.close(); } catch (e) {} }
     document.body.classList.add("locked");
     document.body.classList.remove("in");
     $("#lede").textContent = "Espace privé : la fréquentation de tes sites, projet par projet.";
@@ -372,7 +375,7 @@ export const STATS_JS = `(() => {
       if (res.status === 401) return login("start");
       if (!res.ok) throw new Error("HTTP " + res.status);
       const json = await res.json();
-      if (asked === vue) render(json);
+      if (asked === vue) { lastLoad = Date.now(); render(json); connect(); liveView(); }
     } catch (e) {
       if (!data) $("#lede").textContent = "Fréquentation indisponible pour le moment. Réessaie dans un instant.";
     }
@@ -430,9 +433,128 @@ export const STATS_JS = `(() => {
   chart.addEventListener("pointerdown", tip);
   chart.addEventListener("pointerleave", () => { const t = $(".tip"); if (t) t.remove(); chart.querySelectorAll("span.on").forEach((s) => s.classList.remove("on")); });
 
-  // Mise à jour toutes les deux minutes tant que la page est visible
-  setInterval(() => { if (!document.hidden && data) load(); }, 120000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && data) load(); });
+  // ---------- En direct : chaque mesure arrive par WebSocket et met le tableau à jour sans relire la base ----------
+
+  let ws = null, wsTry = 0, later = null, redraw = null;
+  const liveNow = new Map(); // auditeurs en cours : empreinte courte → fin de validité (horloge de la page)
+
+  function connect() {
+    if (ws || !data) return;
+    try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/app/api/live"); } catch (e) { ws = null; return; }
+    ws.onopen = () => { wsTry = 0; liveView(); };
+    ws.onmessage = (e) => { let ev = null; try { ev = JSON.parse(e.data); } catch (err) { return; } onLive(ev); };
+    // Connexion perdue (mise à jour du service, réseau) : on recharge, ce qui reconnecte et rattrape les mesures manquées
+    ws.onclose = () => {
+      ws = null;
+      liveView();
+      if (data) setTimeout(() => { if (data && !ws) load(); }, Math.min(30000, 1000 * Math.pow(2, wsTry++)));
+    };
+  }
+  setInterval(() => { if (ws && ws.readyState === 1) ws.send("ping"); }, 45000);
+
+  // Rechargement complet, au plus tard dans « ms » (un seul en attente)
+  function soon(ms) {
+    if (later) return;
+    later = setTimeout(() => { later = null; if (!document.hidden) load(); }, ms);
+  }
+
+  function addListening(list) {
+    const now = Date.now();
+    (list || []).forEach((x) => liveNow.set(x[0], now + x[1]));
+  }
+
+  function onLive(ev) {
+    if (!ev || !data) return;
+    if (ev.s === "miles") {
+      if (ev.off) liveNow.delete(ev.off);
+      addListening(ev.live);
+    }
+    if (vue === "musique" && ev.s === "miles") {
+      // plusieurs mesures rapprochées : un seul nouvel affichage
+      if (applyMusic(ev) && !redraw) redraw = setTimeout(() => { redraw = null; if (data && vue === "musique") render(data); }, 250);
+    } else if (vue === "pro" && ev.s !== "miles") {
+      soon(60000); // vue Portfolio : relue au plus une fois par minute pendant les visites
+    }
+    liveView();
+  }
+
+  function bumpRank(list, key, n) {
+    if (!list || !key) return;
+    const r = list.find((x) => x.key === key);
+    if (r) r.n += n || 1; else list.push({ key: key, n: n || 1 });
+    list.sort((a, b) => b.n - a.n);
+  }
+
+  // Applique une mesure aux chiffres déjà affichés ; renvoie false quand il faut tout recharger (nouveau jour)
+  function applyMusic(ev) {
+    const d = data, k = d.kpis;
+    let pt;
+    if (d.range === 1) {
+      let last = d.series.length ? Number(d.series[d.series.length - 1].key) : -1;
+      while (last < Number(ev.h)) { last++; d.series.push({ key: String(last).padStart(2, "0"), views: 0, plays: 0 }); }
+      pt = d.series.find((x) => x.key === ev.h);
+    } else {
+      pt = d.series[d.series.length - 1];
+    }
+    if (!pt || d.to !== ev.day) { soon(500); return false; }
+    if (ev.v) {
+      k.views++; pt.views++;
+      if (ev.nv) { k.visitors++; if (pt.visitors != null) pt.visitors++; }
+      bumpRank(d.sources, ev.r); bumpRank(d.countries, ev.c); bumpRank(d.cities, ev.city); bumpRank(d.devices, ev.dev); bumpRank(d.systems, ev.os);
+    }
+    if (ev.nl) k.listeners++;
+    const track = (id) => {
+      let t = d.tracks.find((x) => x.key === id);
+      if (!t) { t = { key: id, plays: 0, listeners: 0, seconds: 0, done: 0, series: d.range > 1 ? d.series.map(() => 0) : [], sources: [], countries: [], devices: [] }; d.tracks.push(t); }
+      return t;
+    };
+    (ev.p || []).forEach((id) => {
+      const t = track(id);
+      k.plays++; pt.plays++; t.plays++;
+      if (t.series.length) t.series[t.series.length - 1]++;
+      if ((ev.nlt || []).indexOf(id) >= 0) t.listeners++;
+      bumpRank(t.sources, ev.r); bumpRank(t.countries, ev.c); bumpRank(t.devices, ev.dev);
+      if (d.hours) d.hours[Number(ev.h)]++;
+    });
+    (ev.l || []).forEach((pair) => {
+      const t = track(pair[0]);
+      t.seconds += pair[1]; k.seconds += pair[1];
+      if (pt.seconds != null) pt.seconds += pair[1];
+    });
+    (ev.d || []).forEach((id) => { track(id).done++; k.done++; });
+    (ev.a || []).forEach((a) => {
+      bumpRank(d.actions, a);
+      if (a === "share") k.shares++;
+      if (a === "instagram" || a === "dm") k.instagram++;
+    });
+    d.tracks.sort((a, b) => b.plays - a.plays || b.seconds - a.seconds);
+    return true;
+  }
+
+  // Pastille « en direct » : connexion ouverte, et dans la vue Musique le nombre de personnes en train d'écouter
+  function liveView() {
+    const el = $("#live");
+    const on = !!(ws && ws.readyState === 1 && data);
+    el.hidden = !on;
+    if (!on) return;
+    const now = Date.now();
+    liveNow.forEach((until, id) => { if (until <= now) liveNow.delete(id); });
+    const n = liveNow.size;
+    el.classList.toggle("idle", vue === "musique" && !n);
+    const text = vue === "musique"
+      ? (n ? n + " " + plural(n, "personne écoute", "personnes écoutent") + " en ce moment" : "Personne n’écoute en ce moment")
+      : "En direct";
+    if (el.lastChild.textContent !== text) el.lastChild.textContent = text; // annoncé seulement quand il change
+  }
+  setInterval(liveView, 1000);
+
+  // Rechargement complet de temps en temps pour recaler les chiffres (5 min en direct, 2 min sinon)
+  setInterval(() => {
+    if (document.hidden || !data) return;
+    const every = ws && ws.readyState === 1 ? 300000 : 120000;
+    if (Date.now() - lastLoad >= every) load();
+  }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && data) { load(); connect(); } });
 
   tabs();
   load();
