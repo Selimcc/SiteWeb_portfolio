@@ -374,7 +374,7 @@ export function renderPage(data, now, script) {
 </main>
 <footer class="wrap foot">
   <p>Un Worker Cloudflare interroge chaque service toutes les 10 minutes et garde l'historique dans une base SQLite (Durable Object). Après deux échecs d'affilée, je reçois une alerte par e-mail, puis une autre au rétablissement.</p>
-  <p class="foot-links"><a href="https://github.com/Selimcc/SiteWeb_portfolio/tree/main/workers/status">Code source</a><a href="https://selim.ovh">Portfolio</a><a href="mailto:contact@selim.ovh?subject=Probl%C3%A8me%20sur%20un%20de%20tes%20services">Signaler un problème</a></p>
+  <p class="foot-links"><a href="https://github.com/Selimcc/SiteWeb_portfolio/tree/main/workers/status">Code source</a><a href="https://selim.ovh">Portfolio</a><a href="mailto:contact@selim.ovh?subject=Probl%C3%A8me%20sur%20un%20de%20tes%20services">Signaler un problème</a><a href="/app/frequentation" rel="nofollow">Espace privé</a></p>
 </footer>
 <script>${script}</script>
 </body>
@@ -534,8 +534,9 @@ export const SCRIPT = `(() => {
     try { navigator.sendBeacon("/app/api/hit", JSON.stringify({ k: "view", r: document.referrer, p: app ? "application" : "accueil" })); } catch (e) {}
   }
 
-  // Fréquentation (espace privé, /app/frequentation) : lien dans le menu pour Selim connecté ;
-  // l'ancienne adresse /#stats y mène aussi.
+  // Fréquentation (espace privé, /app/frequentation) : lien dans le menu pour Selim connecté sur cet
+  // appareil (chaque appareil se connecte une fois, par code reçu par mail, depuis « Espace privé » en
+  // bas de page) ; l'ancienne adresse /#stats y mène aussi.
   function ownerLink() {
     if (!document.cookie.split("; ").includes("__Host-statut-ui=1")) return;
     const links = $(".links");
@@ -714,8 +715,8 @@ dd a{color:var(--navy);text-underline-offset:3px}
 
 .foot{padding:28px 0 56px;font-size:14px;color:var(--muted);display:grid;gap:12px;max-width:min(1040px,100% - 40px)}
 .foot p:first-child{max-width:70ch}
-.foot-links{display:flex;flex-wrap:wrap;gap:6px 20px}
-.foot-links a{color:var(--text);text-underline-offset:3px}
+.foot-links{display:flex;flex-wrap:wrap;gap:0 20px}
+.foot-links a{color:var(--text);text-underline-offset:3px;padding:6px 0}
 
 /* Infobulle */
 .tip{position:absolute;left:0;top:0;z-index:50;display:flex;flex-direction:column;gap:2px;padding:9px 12px;border-radius:10px;background:#0C1A45;color:#fff;font-size:13px;line-height:1.35;
