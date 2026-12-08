@@ -22,6 +22,11 @@ export const SERVICES = [
   // Applications
   { id: "shred", name: "Shred", desc: "Suivi des séances et des repas", group: "Applications", url: "https://shred.shredded.workers.dev/api/version", version: "version", link: "https://shred.shredded.workers.dev" },
   { id: "shred-mcp", name: "Serveur MCP de Shred", desc: "Accès des assistants IA, protégé par OAuth", group: "Applications", url: "https://shred.shredded.workers.dev/api/mcp", expect: [401] },
+  // Pricer : pour l'API, l'adresse de base, qui répond sans toucher à la base. Pas /health toutes les
+  // 10 minutes : il interroge la base Neon et l'empêcherait de se mettre en veille, ce qui userait ses
+  // 100 heures de calcul gratuites par mois.
+  { id: "pricer", name: "Pricer", desc: "Comparateur de prix des courses, en test privé", group: "Applications", url: "https://pricer.selim.ovh/", contains: "Pricer", link: "https://pricer.selim.ovh" },
+  { id: "pricer-api", name: "API de Pricer", desc: "FastAPI sur Vercel, base PostgreSQL chez Neon", group: "Applications", url: "https://pricer-nine.vercel.app/", version: "version" },
   { id: "neonpad", name: "NeonPad", desc: "Boîte à rythmes jouable à la manette", group: "Applications", url: "https://selimcc.github.io/NeonPad/", link: "https://selimcc.github.io/NeonPad/" },
 
   // Musique

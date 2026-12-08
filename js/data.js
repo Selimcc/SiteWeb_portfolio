@@ -295,20 +295,20 @@ window.SITE = {
 
     /* ---------- APPRENTISSAGE ---------- */
     {
-      id: "pricer", cat: "apprentissage", status: "En cours", year: "2026",
+      id: "pricer", live: "pricer", cat: "apprentissage", status: "En ligne", year: "2026",
       title: "Pricer",
-      where: "Projet personnel",
+      where: "Projet personnel · en test privé",
       tagline: "Scanner un produit, voir où il est le moins cher autour de soi et choisir son magasin.",
       context: "Le projet est né d'un problème du quotidien : impossible de savoir simplement où ses courses coûtent le moins cher.",
       did: [
         "API FastAPI sur PostgreSQL / PostGIS, avec recherche géographique indexée (GiST).",
-        "Magasins réels importés d'OpenStreetMap, et prix Open Prices importés chaque nuit.",
-        "Une photo de ticket de caisse donne tous les prix grâce à l'OCR Tesseract et à une mémoire par enseigne.",
-        "Score de confiance, contrôle GPS et détection d'anomalies ; tests sur une vraie base et CI GitHub Actions.",
-        "L'app mobile est développée en React Native (Expo)."
+        "En ligne sans serveur à gérer : l'API tourne sur Vercel, la base chez Neon et les photos sur Vercel Blob, avec les offres gratuites. Le même code tourne aussi sur un PC avec Docker.",
+        "L'app React Native (Expo) s'installe aussi depuis le navigateur, même sur iPhone, et s'ouvre sans réseau en magasin. Elle parle français et anglais, et affiche chaque prix dans la monnaie du pays.",
+        "Magasins réels importés d'OpenStreetMap et prix Open Prices importés chaque nuit ; une photo de ticket de caisse donne tous les prix grâce à l'OCR et à une mémoire par enseigne.",
+        "Score de confiance, contrôle GPS et détection d'anomalies ; 123 tests d'API sur une vraie base, des tests de bout en bout dans Chrome et une CI GitHub Actions."
       ],
-      learned: "Penser un produit de bout en bout : données, API, mobile et qualité.",
-      stack: ["FastAPI", "PostgreSQL", "PostGIS", "Tesseract OCR", "React Native", "Docker"],
+      learned: "Penser un produit de bout en bout : données, API, mobile, mise en ligne et qualité.",
+      stack: ["FastAPI", "PostgreSQL", "PostGIS", "React Native", "Vercel", "Neon", "OCR"],
       links: { github: "https://github.com/Selimcc/Pricer" }
     },
     {
