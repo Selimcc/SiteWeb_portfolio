@@ -1,6 +1,7 @@
 // ============================================================
 //  JOSKOO — mouvement : entrée du hero, en-tête, lien de menu actif,
-//  apparition décalée des cartes. Aucune dépendance, ~1 Ko.
+//  apparition décalée des listes, confirmation au clic sur « Ajouter ».
+//  Aucune dépendance.
 //  À charger en fin de <body>, après shop.js :
 //    <script src="js/joskoo-motion.js" defer></script>
 //  Chaque bloc est indépendant : supprimer un bloc ne casse pas les autres.
@@ -53,4 +54,22 @@
       });
     });
   }
+
+  // 5. Bouton « Ajouter » : il confirme l'ajout pendant une seconde et demie.
+  //    On lit le compteur du panier avant et après : si le stock est atteint,
+  //    shop.js n'ajoute rien et le bouton ne ment pas.
+  const count = document.getElementById('cart-count');
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest ? e.target.closest('.add-btn') : null;
+    if (!btn || btn.disabled || btn.classList.contains('is-added')) return;
+    const before = count ? Number(count.textContent) : 0;
+    setTimeout(() => {
+      if (count && Number(count.textContent) <= before) return;
+      const label = btn.innerHTML;
+      btn.classList.add('is-added');
+      btn.innerHTML = CHECK + ' Ajouté';
+      setTimeout(() => { btn.classList.remove('is-added'); btn.innerHTML = label; }, 1500);
+    }, 0);
+  }, true);
 })();

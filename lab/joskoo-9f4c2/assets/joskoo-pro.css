@@ -16,6 +16,9 @@
    10. Panier, fiche produit, commande
    11. Défilement (barre de progression, parallaxe, apparitions)
    12. Mobile
+   13. Retours au clic
+   14. Icônes Joskoo
+   15. Blocs ajoutés (réassurance sous le hero, comparateur)
    ============================================================ */
 
 /* 1. Jetons ------------------------------------------------- */
@@ -59,9 +62,9 @@ section{padding:var(--space-section) 0}
 
 /* 4. Boutons, puces, badges --------------------------------- */
 .btn{border-radius:var(--radius-sm);padding:15px 26px;font-size:15px;letter-spacing:.005em}
-.btn-primary{box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 2px rgba(0,0,0,.5)}
-.btn-primary:hover{transform:none;background:#4a8dff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 24px -12px var(--accent)}
-.btn-primary:active{transform:translateY(1px)}
+.btn-primary{background:linear-gradient(180deg,#4387ff,#2f7bff 55%,#2a70ea);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(0,0,0,.22),0 1px 2px rgba(0,0,0,.5)}
+.btn-primary:hover{transform:none;background:linear-gradient(180deg,#5a97ff,#3f86ff 55%,#2f7bff);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.22),0 10px 26px -14px var(--accent)}
+.btn-primary:active{box-shadow:inset 0 2px 5px rgba(0,0,0,.4)}
 .btn-primary svg{transition:transform .25s var(--ease)}
 .btn-primary:hover svg{transform:translateX(4px)}
 .btn-ghost{background:rgba(255,255,255,.02)}
@@ -232,4 +235,77 @@ section{padding:var(--space-section) 0}
 @media (prefers-reduced-motion:reduce){
   .jk .hero .hero-content>*,.jk .hero .hero-product,.jk .hero .hero-hint,.jk .hero .hero-3d{opacity:1;translate:none;scale:1}
   body::before{display:none}
+}
+
+/* 13. Retours au clic --------------------------------------- */
+a,button{-webkit-tap-highlight-color:transparent}
+.btn,.add-btn,.chip,.mode,.fmode,.icon-btn,.dopt,.cat-arrow{transition-property:background,color,border-color,box-shadow,scale,opacity;transition-duration:.2s;transition-timing-function:var(--ease)}
+.btn:active,.add-btn:active,.chip:active,.mode:active,.fmode:active,.icon-btn:active,.dopt:active{scale:.965}
+.add-btn:active{transform:none}
+.add-btn.is-added{background:transparent;border-color:var(--accent-2);color:var(--accent-2);pointer-events:none}
+.add-btn.is-added svg path{stroke-dasharray:24;stroke-dashoffset:24;animation:jk-draw .35s .05s var(--ease) forwards}
+@keyframes jk-draw{to{stroke-dashoffset:0}}
+.card-media::after{content:"Voir le détail";position:absolute;left:12px;bottom:12px;z-index:2;padding:8px 12px;border-radius:var(--radius-xs);background:rgba(7,7,10,.8);border:1px solid var(--line-2);font-size:12.5px;font-weight:600;opacity:0;translate:0 6px;transition:opacity .25s,translate .25s var(--ease);pointer-events:none}
+@media (hover:hover){.card:hover .card-media::after{opacity:1;translate:none}}
+.footer ul a,.legal-links a{background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:color .2s,background-size .3s var(--ease)}
+.footer ul a:hover,.legal-links a:hover{background-size:100% 1px}
+/* FAQ : ouverture animée là où le navigateur le permet */
+@supports (interpolate-size:allow-keywords){
+  .faq{interpolate-size:allow-keywords}
+  .faq details::details-content{block-size:0;overflow:hidden;transition:block-size .4s var(--ease),content-visibility .4s allow-discrete}
+  .faq details[open]::details-content{block-size:auto}
+}
+/* Fiche produit sur mobile : le bouton d'achat reste visible en bas */
+@media (max-width:960px){
+  .pdp-buy{position:sticky;bottom:0;z-index:4;margin:0 -40px;padding:12px 40px;background:rgba(14,15,20,.95);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+}
+@media (max-width:560px){.pdp-buy{margin:0 -20px;padding:12px 20px}}
+
+/* 14. Icônes Joskoo ----------------------------------------- */
+/* Trait droit, angles vifs, et un seul élément en cyan : la « lumière » de chaque icône. */
+.jk-ico{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
+.jk-ico .a{stroke:var(--accent-2)}
+.jk-ico .f{fill:var(--accent-2);stroke:none}
+.trust svg.jk-ico{width:28px;height:28px;color:var(--text)}
+.feature-icon{background:none;border:1px solid var(--line-2);color:var(--text)}
+.pdp-perks svg.jk-ico{width:20px;height:20px;color:var(--text)}
+.jk-ico-inline{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.24em;margin-right:.4em;color:var(--text)}
+.header svg,.btn svg,.add-btn svg,.cat-arrow svg,.icon-btn svg,.hero-product svg{stroke-linecap:square;stroke-linejoin:miter}
+.specs li::before{width:6px;height:6px;margin:0 6px;border-radius:1px;background:var(--accent-2)}
+
+/* 15. Blocs ajoutés ----------------------------------------- */
+/* Réassurance : le bloc existant, remonté sous le premier écran en version compacte */
+.jk-strip{padding:0;background:var(--bg-2);border-bottom:1px solid var(--line)}
+.jk-strip .trust{border:0;border-radius:0;background:none;gap:0}
+.jk-strip .trust>div{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:2px;align-items:center;padding:22px 20px;background:none;border-left:1px solid var(--line)}
+.jk-strip .trust>div:hover{background:none}
+.jk-strip .trust>div:first-child{border-left:0;padding-left:0}
+.jk-strip .trust svg{grid-row:1/3}
+.jk-strip .trust h4{font-size:14.5px;align-self:end}
+.jk-strip .trust p{font-size:13px;align-self:start}
+/* Comparateur des feux, construit depuis le catalogue */
+.jk-cmp{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);border:1px solid var(--line);border-radius:var(--radius);background:var(--bg-2);overflow-x:auto;scroll-snap-type:x proximity}
+.jk-cmp-col{display:flex;flex-direction:column;gap:14px;min-width:0;padding:20px;border-left:1px solid var(--line);scroll-snap-align:start}
+.jk-cmp-col:first-child{border-left:0}
+.jk-cmp-media{aspect-ratio:4/3;border-radius:var(--radius-sm);overflow:hidden;background:#0b0c10;cursor:pointer}
+.jk-cmp-media img{width:100%;height:100%;object-fit:cover;transition:transform .6s var(--ease)}
+.jk-cmp-col:hover .jk-cmp-media img{transform:scale(1.04)}
+.jk-cmp-col h3{font-family:var(--display);font-size:22px;letter-spacing:-.02em;line-height:1.1}
+.jk-cmp-col h3 small{display:block;margin-bottom:8px;font:600 11px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.jk-cmp-col .specs{flex:1;font-size:14px;align-content:start}
+.jk-cmp-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.jk-cmp-more{font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.jk-cmp-more:hover{color:var(--text)}
+@media (max-width:960px){
+  .jk-strip .trust{grid-template-columns:1fr 1fr}
+  .jk-strip .trust>div{padding:16px 14px;border-top:1px solid var(--line)}
+  .jk-strip .trust>div:nth-child(-n+2){border-top:0}
+  .jk-strip .trust>div:nth-child(odd){border-left:0;padding-left:0}
+}
+@media (max-width:560px){
+  .jk-strip .trust{grid-template-columns:1fr 1fr}
+  .jk-strip .trust p{display:none}
+  .jk-strip .trust svg{grid-row:auto}
+  .jk-strip .trust h4{align-self:center;font-size:13.5px}
+  .jk-cmp{grid-auto-columns:78%}
 }

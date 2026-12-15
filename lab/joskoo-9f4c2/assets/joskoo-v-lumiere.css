@@ -1,0 +1,46 @@
+/* ============================================================
+   JOSKOO — version « Lumière » (à charger après joskoo-pro.css)
+   La plus proche du site actuel : formes arrondies, dégradé bleu → cyan,
+   halos. Les effets restent, mais dosés et réservés aux éléments clés.
+   ============================================================ */
+:root{--radius:20px}
+.btn,.btn-sm,.chip,.mode,.fmode,.add-btn,.icon-btn,.qty,.badge,.cat-arrow{border-radius:999px}
+.fmode b{border-radius:50%}
+.cart-count{border-radius:10px}
+.logo-dot{box-shadow:0 0 14px var(--accent)}
+.announce{background-size:200% 100%;animation:jk-flow 9s linear infinite alternate}
+@keyframes jk-flow{to{background-position:100% 0}}
+
+/* Bouton principal : dégradé de la marque, reflet au survol */
+.btn-primary{position:relative;overflow:hidden;background:linear-gradient(100deg,#2f7bff 0%,#2b8cf7 55%,#22b8ee 120%);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 12px 30px -14px rgba(47,123,255,.95)}
+.btn-primary:hover{background:linear-gradient(100deg,#3f86ff 0%,#34a0f7 55%,#22d3ee 120%);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 18px 40px -14px rgba(34,211,238,.6)}
+.btn-primary:active{box-shadow:inset 0 2px 6px rgba(0,0,0,.35)}
+.btn-primary::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 38%,rgba(255,255,255,.3) 50%,transparent 62%);translate:-110% 0;transition:translate .7s var(--ease);pointer-events:none}
+.btn-primary:hover::after{translate:110% 0}
+.add-btn{background:var(--text);color:#07070a;border-color:var(--text)}
+.add-btn:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.add-btn.is-added{background:transparent}
+
+/* Hero : le titre s'allume, le halo revient derrière les feux */
+.hero-bg{background:radial-gradient(ellipse 50% 46% at 72% 46%,rgba(47,123,255,.24),transparent 70%),radial-gradient(ellipse 34% 30% at 84% 62%,rgba(34,211,238,.12),transparent 70%),var(--bg)}
+.hero h1 .glow{background-image:linear-gradient(90deg,#2f7bff,#22d3ee 40%,#c4f5ff 50%,#22d3ee 60%,#2f7bff);background-size:300% 100%;background-position:0 0;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 26px rgba(47,123,255,.4))}
+.jk .hero.jk-in h1 .glow{animation:jk-sweep 2.2s .5s var(--ease) both}
+@keyframes jk-sweep{from{background-position:100% 0}to{background-position:0 0}}
+.hero-product{border-radius:18px}
+.kicker{background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* Cartes : liseré dégradé et lueur au survol */
+.card::after,.cta-final::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(140deg,var(--accent),transparent 38%,transparent 62%,var(--accent-2));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .35s;pointer-events:none;z-index:3}
+.card:hover::after,.cta-final::after{opacity:1}
+.card:hover{border-color:transparent;box-shadow:0 30px 60px -34px rgba(47,123,255,.6)}
+.badge{background:rgba(7,7,10,.6);backdrop-filter:blur(8px)}
+.badge.hot{background:linear-gradient(90deg,var(--accent),#22b8ee)}
+.cat-arrow{background:#fff;color:#07070a;border-color:#fff}
+.cat:hover .cat-arrow{color:#fff}
+.feature-visual{border-radius:26px}
+.floating-tag{border-radius:14px;animation:float 6s ease-in-out infinite}
+.jk-strip .jk-ico .a,.jk-strip .jk-ico .f{filter:drop-shadow(0 0 5px rgba(34,211,238,.8))}
+.guide,.modal-box{border-radius:26px}
+.cta-final{border-radius:30px;border-color:transparent;background:radial-gradient(ellipse 80% 120% at 50% 122%,rgba(47,123,255,.42),transparent 60%),var(--surface)}
+.checkout-summary{border-radius:0 26px 26px 0}
+@media (max-width:960px){.checkout-summary{border-radius:0 0 26px 26px}}
