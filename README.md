@@ -41,7 +41,7 @@ Each view and each project has its own URL: `/#presentation`, `/#projets`, `/#pr
 
 `lab/` holds unlisted pages shown to clients. They are not linked from the portfolio and are served with `X-Robots-Tag: noindex` (see `vercel.json`). The repository is public, so the addresses are hidden from search engines, not secret.
 
-- `lab/joskoo-9f4c2/` : redesign proposal for joskoo.com. `index.html` is the pitch page; `/lab/joskoo-9f4c2/site/` is a live preview served by `api/joskoo-preview.js`, which fetches joskoo.com on each visit and adds `assets/joskoo-pro.css` and `assets/joskoo-motion.js` (`?v=avant` shows the current site untouched). To remove the preview: delete the folder, the function and the `lab` lines in `vercel.json`.
+- `lab/joskoo-9f4c2/` : redesign proposal for joskoo.com. `index.html` is the pitch page. `/lab/joskoo-9f4c2/v/<version>/` is a live preview served by `api/joskoo-preview.js`: it fetches joskoo.com on each visit and adds the layer in `assets/` (`joskoo-pro.css`, one optional `joskoo-v-*.css` per version, and the `joskoo-icons.js`, `joskoo-blocks.js`, `joskoo-motion.js` scripts). Versions: `net`, `lumiere`, `atelier`, and `actuelle` for the untouched site; `?embed=1` hides the version bar. To remove the preview: delete the folder, the function and the `lab` lines in `vercel.json`.
 
 ## Run locally
 

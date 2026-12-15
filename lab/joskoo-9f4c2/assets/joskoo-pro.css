@@ -42,7 +42,7 @@ h1,h2,h3,h4{text-wrap:balance}
 p{text-wrap:pretty}
 :focus-visible{outline:2px solid var(--accent-2);outline-offset:3px;border-radius:4px}
 section{padding:var(--space-section) 0}
-.price,.hp-price,.totals,.cart-count{font-variant-numeric:tabular-nums}
+.totals,.cart-count{font-variant-numeric:tabular-nums}
 
 /* 3. En-tête ------------------------------------------------ */
 .announce{font-size:12.5px;font-weight:600;letter-spacing:.04em;padding:7px 16px}
@@ -65,6 +65,7 @@ section{padding:var(--space-section) 0}
 .btn-primary{background:linear-gradient(180deg,#4387ff,#2f7bff 55%,#2a70ea);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(0,0,0,.22),0 1px 2px rgba(0,0,0,.5)}
 .btn-primary:hover{transform:none;background:linear-gradient(180deg,#5a97ff,#3f86ff 55%,#2f7bff);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.22),0 10px 26px -14px var(--accent)}
 .btn-primary:active{box-shadow:inset 0 2px 5px rgba(0,0,0,.4)}
+.btn svg{flex:none}
 .btn-primary svg{transition:transform .25s var(--ease)}
 .btn-primary:hover svg{transform:translateX(4px)}
 .btn-ghost{background:rgba(255,255,255,.02)}
