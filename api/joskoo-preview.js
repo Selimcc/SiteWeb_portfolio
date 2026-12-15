@@ -36,10 +36,10 @@ module.exports = async (req, res) => {
     // feuilles de style et scripts : servis via selim.ovh (même origine, nécessaire pour la 3D)
     .replace(/(href|src)="(?:\.\/)?(css|js)\//g, '$1="' + SITE + '/$2/')
     .replace(/href="(?:\.\/)?favicon\.svg"/g, 'href="' + SITE + '/favicon.svg"')
-    // photos : chargées directement depuis joskoo.com
-    .replace(/(?<!joskoo\.com)\\?\/uploads\\?\//g, ORIGIN + '/uploads/')
+    // photos : servies elles aussi via selim.ovh (joskoo.com refuse l'affichage depuis un autre domaine)
+    .replace(/(?<!joskoo\.com)\\?\/uploads\\?\//g, SITE + '/uploads/')
     // pages internes (CGV, mentions) : renvoient vers le vrai site
-    .replace(/href="\/(?!\/)/g, 'href="' + ORIGIN + '/');
+    .replace(/href="\/(?!\/|lab\/)/g, 'href="' + ORIGIN + '/');
 
   if (!before) {
     html = html
