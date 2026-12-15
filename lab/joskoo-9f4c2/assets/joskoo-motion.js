@@ -72,4 +72,17 @@
       setTimeout(() => { btn.classList.remove('is-added'); btn.innerHTML = label; }, 1500);
     }, 0);
   }, true);
+
+  // 6. La photo d'une fiche se charge dès que la souris ou le doigt approche du produit :
+  //    elle est déjà là quand la fiche s'ouvre, au lieu d'apparaître après coup.
+  const seen = new Set();
+  const preload = (e) => {
+    const t = e.target.closest ? e.target.closest('[data-open]') : null;
+    if (!t || seen.has(t.dataset.open)) return;
+    seen.add(t.dataset.open);
+    const p = ((window.__STORE__ || {}).products || []).find((x) => x.id === t.dataset.open);
+    if (p && p.images && p.images[0]) new Image().src = p.images[0];
+  };
+  document.addEventListener('pointerover', preload, { passive: true });
+  document.addEventListener('touchstart', preload, { passive: true });
 })();

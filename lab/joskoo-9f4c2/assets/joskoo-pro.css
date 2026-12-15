@@ -19,6 +19,9 @@
    13. Retours au clic
    14. Icônes Joskoo
    15. Blocs ajoutés (réassurance sous le hero, comparateur)
+   16. Fiche produit : ouverture en douceur
+   17. Hero : la lumière se fond dans la section suivante
+   18. Panier
    ============================================================ */
 
 /* 1. Jetons ------------------------------------------------- */
@@ -312,3 +315,47 @@ a,button{-webkit-tap-highlight-color:transparent}
   .jk-strip .trust h4{align-self:center;font-size:13.5px}
   .jk-cmp{grid-auto-columns:78%}
 }
+
+/* 16. Fiche produit : ouverture en douceur ------------------ */
+/* À l'ouverture, shop.js masque la barre de défilement : sans cette ligne toute la page
+   (et la scène 3D) se décale de sa largeur d'un coup. */
+html{scrollbar-gutter:stable}
+.overlay{transition:opacity .45s ease}
+.modal-box{transform:translateY(34px) scale(.965);transition:opacity .4s ease,transform .65s cubic-bezier(.16,1,.3,1)}
+.modal.open .pdp-gallery{animation:jk-rise .7s .06s cubic-bezier(.16,1,.3,1) both}
+.modal.open .pdp-main img{animation:jk-photo .9s .08s cubic-bezier(.16,1,.3,1) both}
+.modal.open .pdp-info>*{animation:jk-rise .6s cubic-bezier(.16,1,.3,1) both}
+.modal.open .pdp-info>:nth-child(1){animation-delay:.12s}
+.modal.open .pdp-info>:nth-child(2){animation-delay:.16s}
+.modal.open .pdp-info>:nth-child(3){animation-delay:.2s}
+.modal.open .pdp-info>:nth-child(4){animation-delay:.24s}
+.modal.open .pdp-info>:nth-child(5){animation-delay:.28s}
+.modal.open .pdp-info>:nth-child(6){animation-delay:.32s}
+.modal.open .pdp-info>:nth-child(7){animation-delay:.36s}
+.modal.open .pdp-info>:nth-child(n+8){animation-delay:.4s}
+@keyframes jk-rise{from{opacity:0;translate:0 18px}}
+@keyframes jk-photo{from{opacity:0;scale:1.06}}
+.hero-product{transition:border-color .2s,scale .15s var(--ease)}
+.hero-product:active{scale:.98}
+@media (max-width:560px){.modal-box{transform:translateY(64px)}}
+
+/* 17. Hero : la lumière se fond dans la section suivante ---- */
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:140px;z-index:0;pointer-events:none;background:linear-gradient(transparent,var(--bg))}
+
+/* 18. Panier ------------------------------------------------ */
+/* Tout le tiroir défile d'un bloc : les articles ne sont plus coincés dans une fenêtre de
+   quelques pixels au-dessus des options de livraison. Le bouton de paiement reste en bas. */
+.drawer{overflow-y:auto;overscroll-behavior:contain}
+.drawer-head{position:sticky;top:0;z-index:3;background:var(--bg-2)}
+.drawer-body{flex:1 0 auto;overflow:visible;padding:4px 20px 8px}
+.drawer-foot{flex:none;padding:18px 20px 20px}
+.cart-line{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface)}
+.cart-line img{width:84px;height:84px;border-radius:var(--radius-xs)}
+.cart-line h4{font-size:15.5px;line-height:1.3;margin-bottom:3px}
+.cart-line .info>span{font-family:var(--display);font-size:16px!important;font-weight:600;color:var(--text)!important}
+.cart-line .meta{margin-top:10px}
+.cart-line .qty button{width:34px;height:34px}
+.cart-line .remove{padding:6px 0;text-decoration:none;color:var(--muted);border-bottom:1px solid var(--line-2);transition:color .2s,border-color .2s}
+.cart-line .remove:hover{color:var(--text);border-color:var(--text)}
+.jk-line-total{margin-left:8px;font:500 13px/1 var(--font);color:var(--muted);white-space:nowrap}
+#checkout-btn{position:sticky;bottom:14px;z-index:2;box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 14px 0 6px var(--bg-2),0 -12px 14px 6px var(--bg-2)}

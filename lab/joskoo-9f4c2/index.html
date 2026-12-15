@@ -130,6 +130,11 @@ section{padding:clamp(64px,9vw,120px) 0;border-top:1px solid var(--rule)}
 .common li{display:flex;gap:14px;padding:13px 0;border-bottom:1px solid var(--rule)}
 .common li::before{content:"";flex:none;width:7px;height:7px;margin-top:10px;background:var(--blue)}
 .common li b{font-weight:600}
+.side{display:flex;align-items:center;justify-content:space-between;gap:20px 32px;flex-wrap:wrap;margin-top:16px;padding:22px 24px;background:var(--card);border:1px solid var(--ink);border-radius:14px;text-decoration:none;transition:box-shadow .3s,translate .3s var(--ease)}
+.side:hover{translate:0 -3px;box-shadow:0 20px 36px -26px rgba(12,13,18,.55)}
+.side>span:first-child{flex:1;min-width:240px;color:var(--soft)}
+.side b{display:block;font:600 22px/1.2 var(--display);letter-spacing:-.02em;color:var(--ink);margin-bottom:6px}
+.side:hover .btn-dark{background:var(--blue);border-color:var(--blue)}
 @media (max-width:900px){.versions,.common{grid-template-columns:1fr}}
 
 /* audit */
@@ -247,7 +252,8 @@ footer .wrap{border-top:1px solid var(--hair);padding-top:20px;display:flex;just
   <h1>Le même Joskoo, <em>en plus net.</em></h1>
   <p class="lead">La boutique garde ses couleurs, ses feux en 3D et ses habitudes. Trois finitions sont prêtes à comparer sur le vrai catalogue, avec un audit de ce qui freine les ventes et la visibilité sur Google.</p>
   <div class="cta">
-    <a class="btn btn-blue" href="#versions">Comparer les trois versions <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a class="btn btn-blue" href="/lab/joskoo-9f4c2/comparer">Voir les versions côte à côte <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a class="btn btn-ghost" href="#versions">Les trois directions</a>
     <a class="btn btn-ghost" href="#audit">Lire l'audit</a>
   </div>
 
@@ -264,6 +270,7 @@ footer .wrap{border-top:1px solid var(--hair);padding-top:20px;display:flex;just
     <div class="screen">
       <div class="chrome"><i></i><i></i><i></i><span id="vurl">joskoo.com · version Net</span>
         <button class="live-only" id="vplay" aria-pressed="false">Explorer ici</button>
+        <a class="live-only" href="/lab/joskoo-9f4c2/comparer">Côte à côte</a>
         <a id="vopen" href="/lab/joskoo-9f4c2/v/net/">Ouvrir en plein écran</a>
       </div>
       <div class="view" id="view">
@@ -328,6 +335,10 @@ footer .wrap{border-top:1px solid var(--hair);padding-top:20px;display:flex;just
       </div>
     </article>
   </div>
+  <a class="side r" href="/lab/joskoo-9f4c2/comparer">
+    <span><b>Les voir en même temps</b>Les versions s'affichent côte à côte, en direct, et défilent ensemble : la différence se lit d'un coup d'œil.</span>
+    <span class="btn btn-dark">Ouvrir la comparaison <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+  </a>
   <div class="common r">
     <div><h3>Commun aux trois</h3><p>Ces changements ne dépendent pas du style choisi. Dans l'aperçu, une barre en bas de l'écran permet de changer de version à tout moment.</p></div>
     <ul>
@@ -495,7 +506,8 @@ footer .wrap{border-top:1px solid var(--hair);padding-top:20px;display:flex;just
 <section class="end dark"><div class="wrap">
   <h2>Le plus simple est de l'essayer.</h2>
   <div class="cta">
-    <a class="btn btn-blue" href="/lab/joskoo-9f4c2/v/net/">Net</a>
+    <a class="btn btn-blue" href="/lab/joskoo-9f4c2/comparer">Côte à côte</a>
+    <a class="btn btn-ghost" href="/lab/joskoo-9f4c2/v/net/">Net</a>
     <a class="btn btn-ghost" href="/lab/joskoo-9f4c2/v/lumiere/">Lumière</a>
     <a class="btn btn-ghost" href="/lab/joskoo-9f4c2/v/atelier/">Atelier</a>
   </div>

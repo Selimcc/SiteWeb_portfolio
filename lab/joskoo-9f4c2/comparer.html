@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Joskoo : les versions côte à côte</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Une barre de réglages, puis les versions du site en direct dans des volets qui défilent ensemble. */
+:root{--night:#07070a;--night-2:#0e0f14;--hair:rgba(255,255,255,.14);--mist:#9a9fae;--text:#f4f5f8;--blue:#2f7bff;--cyan:#22d3ee;
+--display:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;height:100dvh;overflow:hidden;background:var(--night);color:var(--text);font:400 14px/1.4 var(--body);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+.top{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--hair)}
+.brand{display:flex;align-items:center;gap:10px;font:700 17px/1 var(--display);letter-spacing:.16em;text-decoration:none}
+.brand i{width:8px;height:8px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 4px rgba(47,123,255,.16)}
+.brand span{font:500 13px/1 var(--body);letter-spacing:0;color:var(--mist)}
+.tools{display:flex;align-items:center;gap:10px;margin-left:auto;flex-wrap:wrap}
+.seg{display:inline-flex;padding:3px;border:1px solid var(--hair);border-radius:10px;background:var(--night-2)}
+.seg button{padding:8px 12px;border-radius:7px;font-weight:600;font-size:13px;color:var(--mist);transition:background .2s,color .2s}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{background:var(--text);color:var(--night)}
+.back{padding:9px 12px;border:1px solid var(--hair);border-radius:9px;font-weight:600;font-size:13px;text-decoration:none;transition:border-color .2s}
+.back:hover{border-color:var(--text)}
+.hint{flex-basis:100%;margin:0;font-size:12.5px;color:var(--mist)}
+
+.grid{flex:1;min-height:0;display:grid;gap:10px;padding:10px;justify-content:center;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.grid.phone{grid-template-columns:repeat(var(--n),minmax(0,390px))}
+.pane{min-width:0;min-height:0;display:flex;flex-direction:column;border:1px solid var(--hair);border-radius:12px;overflow:hidden;background:var(--night-2)}
+.pane header{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 10px;border-bottom:1px solid var(--hair)}
+.pane select{appearance:none;-webkit-appearance:none;min-width:0;padding:7px 28px 7px 10px;border:1px solid var(--hair);border-radius:8px;font-weight:600;font-size:13.5px;
+  background:var(--night) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%239a9fae' stroke-width='1.6'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") right 10px center/10px no-repeat}
+.pane header a{margin-left:auto;padding:6px 8px;font-size:12.5px;font-weight:500;color:var(--mist);text-decoration:none;white-space:nowrap}
+.pane header a:hover{color:var(--text)}
+.frame{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--night)}
+.frame iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:var(--night)}
+
+@media (max-width:760px){
+  .brand span,.wide{display:none}
+  .top{padding:8px 10px;gap:6px 10px}
+  .hint{font-size:12px}
+  .grid{gap:6px;padding:6px}
+  .pane{border-radius:9px}
+  .pane header{padding:5px}
+  .pane select{flex:1;font-size:13px}
+  .pane header a{display:none}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/lab/joskoo-9f4c2"><i></i>JOSKOO <span>Les versions côte à côte</span></a>
+  <div class="tools">
+    <div class="seg wide" id="device" role="group" aria-label="Affichage">
+      <button data-device="phone" aria-pressed="true">Téléphone</button>
+      <button data-device="desktop" aria-pressed="false">Ordinateur</button>
+    </div>
+    <div class="seg wide" id="count" role="group" aria-label="Nombre de volets">
+      <button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button>
+    </div>
+    <a class="back" href="/lab/joskoo-9f4c2">Présentation</a>
+  </div>
+  <p class="hint">Faites défiler un volet : les autres suivent. Chaque volet affiche le vrai site, la version se choisit dans sa liste.</p>
+</header>
+<main class="grid phone" id="grid"></main>
+
+<script>
+(() => {
+  const BASE = '/lab/joskoo-9f4c2';
+  const NAMES = { actuelle: 'Actuelle', net: 'Net', lumiere: 'Lumière', atelier: 'Atelier' };
+  const ORDER = Object.keys(NAMES);
+  const WIDTH = { phone: 390, desktop: 1280 };          // largeur « vue » par le site dans chaque volet
+  // Repères communs aux versions : le défilement se cale dessus, car les pages n'ont pas la même hauteur.
+  const ANCHORS = ['.hero', '.hero-e35', '#categories', '#boutique', '#pourquoi', '#guide', '#faq'];
+
+  const grid = document.getElementById('grid');
+  const small = matchMedia('(max-width: 760px)');
+  const state = { device: 'phone', panes: [] };
+  let frames = [];
+  let driver = -1;                                       // le volet que la personne fait défiler
+
+  const src = (v) => `${BASE}/v/${v}/?embed=1&lite=1`;
+  const fitCount = () => Math.max(2, Math.min(4, Math.floor((innerWidth - 20) / 400)));
+  const pick = (n) => (n >= 4 ? ORDER.slice() : n === 3 ? ['net', 'lumiere', 'atelier'] : ['net', 'lumiere']);
+
+  // --- Défilement synchronisé -------------------------------------------------
+  const marks = (win) => {
+    const doc = win.document;
+    const max = Math.max(1, doc.documentElement.scrollHeight - win.innerHeight);
+    const list = [['top', 0]];
+    ANCHORS.forEach((sel) => {
+      const el = doc.querySelector(sel);
+      if (el) list.push([sel, Math.min(max, el.getBoundingClientRect().top + win.scrollY)]);
+    });
+    list.push(['end', max]);
+    return list;
+  };
+  const sync = (from) => {
+    const a = frames[from];
+    if (!a || !a.win) return;
+    let A;
+    try { A = marks(a.win); } catch (e) { return; }
+    const y = a.win.scrollY;
+    frames.forEach((b, i) => {
+      if (i === from || !b.win) return;
+      try {
+        const B = new Map(marks(b.win));
+        const common = A.filter(([k]) => B.has(k));
+        let k = 0;
+        while (k < common.length - 2 && common[k + 1][1] <= y) k++;
+        const [k0, a0] = common[k], [k1, a1] = common[k + 1];
+        const t = a1 > a0 ? Math.min(1, Math.max(0, (y - a0) / (a1 - a0))) : 0;
+        b.win.scrollTo({ top: B.get(k0) + t * (B.get(k1) - B.get(k0)), behavior: 'instant' });
+      } catch (e) { /* volet sorti du site (lien externe) : on l'ignore */ }
+    });
+  };
+
+  // --- Volets -------------------------------------------------------------------
+  const fit = () => {
+    const w = WIDTH[state.device];
+    grid.querySelectorAll('.frame').forEach((box) => {
+      const s = Math.min(1, box.clientWidth / w);
+      const f = box.firstElementChild;
+      f.style.width = w + 'px';
+      f.style.height = Math.ceil(box.clientHeight / s) + 'px';
+      f.style.transform = 'scale(' + s + ')';
+    });
+  };
+  const bind = (pane, i) => {
+    const f = pane.querySelector('iframe');
+    const entry = frames[i] = { f, win: null };
+    f.addEventListener('load', () => {
+      try {
+        const win = f.contentWindow;
+        void win.document;                                // lève une erreur si le volet a quitté le site
+        entry.win = win;
+        win.addEventListener('scroll', () => { if (driver === i) sync(i); }, { passive: true });
+        ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach((ev) =>
+          win.addEventListener(ev, () => { driver = i; }, { passive: true, capture: true }));
+        // un volet qui vient de (re)charger rejoint la position des autres
+        const other = frames.findIndex((x, j) => j !== i && x.win && x.win.scrollY > 0);
+        if (other > -1) setTimeout(() => sync(other), 400);
+      } catch (e) { entry.win = null; }
+    });
+    pane.addEventListener('pointerenter', () => { driver = i; });
+    pane.querySelector('select').addEventListener('change', (e) => {
+      const v = e.target.value;
+      state.panes[i] = v;
+      entry.win = null;
+      f.title = 'Version ' + NAMES[v];
+      f.src = src(v);
+      pane.querySelector('a').href = `${BASE}/v/${v}/`;
+    });
+  };
+  const build = () => {
+    driver = -1; frames = [];
+    grid.className = 'grid ' + state.device;
+    grid.style.setProperty('--n', state.panes.length);
+    grid.innerHTML = state.panes.map((v, i) => `<section class="pane">
+      <header>
+        <select aria-label="Version du volet ${i + 1}">${ORDER.map((k) => `<option value="${k}"${k === v ? ' selected' : ''}>${NAMES[k]}</option>`).join('')}</select>
+        <a href="${BASE}/v/${v}/" target="_blank" rel="noopener">Ouvrir seule</a>
+      </header>
+      <div class="frame"><iframe title="Version ${NAMES[v]}" src="${src(v)}"></iframe></div>
+    </section>`).join('');
+    grid.querySelectorAll('.pane').forEach(bind);
+    fit();
+    document.querySelectorAll('#device button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.device === state.device));
+    document.querySelectorAll('#count button').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.n) === state.panes.length));
+  };
+
+  // --- Réglages -----------------------------------------------------------------
+  const reset = (n) => {
+    if (small.matches) { state.device = 'phone'; n = 2; }
+    state.panes = pick(n || (state.device === 'desktop' ? 2 : fitCount()));
+    build();
+  };
+  document.getElementById('device').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.dataset.device === state.device) return;
+    state.device = b.dataset.device;
+    reset();
+  });
+  document.getElementById('count').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) reset(Number(b.dataset.n));
+  });
+  addEventListener('resize', fit);
+  small.addEventListener('change', () => reset());
+  reset();
+})();
+</script>
+</body>
+</html>

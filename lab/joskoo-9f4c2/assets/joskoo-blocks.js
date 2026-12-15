@@ -4,7 +4,8 @@
 //     juste sous le premier écran, en version compacte.
 //  2. Un comparateur des feux, construit depuis le catalogue : un feu ajouté
 //     au catalogue y apparaît sans rien toucher.
-//  Styles dans joskoo-pro.css, section 15. Chaque bloc est indépendant.
+//  3. Dans le panier, le total de la ligne s'affiche dès que la quantité dépasse 1.
+//  Styles dans joskoo-pro.css, sections 15 et 18. Chaque bloc est indépendant.
 // ============================================================
 (() => {
   const store = window.__STORE__ || {};
@@ -50,5 +51,19 @@
     boutique.after(section);
     if (typeof observeReveal === 'function') observeReveal(); // apparition au défilement, gérée par shop.js
     else section.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'));
+  }
+
+  // 3. Panier : total de la ligne (shop.js n'affiche que le prix à l'unité)
+  const cartBody = document.getElementById('cart-body');
+  if (cartBody) {
+    const addTotals = () => cartBody.querySelectorAll('.cart-line').forEach((line) => {
+      const price = line.querySelector('.info > span');
+      const qty = Number((line.querySelector('.qty span') || {}).textContent);
+      if (!price || !(qty > 1) || price.querySelector('.jk-line-total')) return;
+      const unit = parseFloat(price.textContent.replace(/[^\d,]/g, '').replace(',', '.'));
+      if (!Number.isNaN(unit)) price.insertAdjacentHTML('beforeend', `<span class="jk-line-total">× ${qty} = ${eur(unit * qty)}</span>`);
+    });
+    new MutationObserver(addTotals).observe(cartBody, { childList: true });
+    addTotals();
   }
 })();
