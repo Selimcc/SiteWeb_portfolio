@@ -226,7 +226,7 @@ section{padding:var(--space-section) 0}
 }
 @media (max-width:560px){
   .btn{padding:14px 20px}
-  .hero-ctas .btn{flex:1}
+  .hero-ctas .btn{flex:1 1 auto}
   .card-body{padding:12px 12px 14px}
   .card-foot{padding-top:10px;margin-top:10px}
   .add-btn{height:40px}
@@ -291,12 +291,14 @@ a,button{-webkit-tap-highlight-color:transparent}
 .jk-cmp-media img{width:100%;height:100%;object-fit:cover;transition:transform .6s var(--ease)}
 .jk-cmp-col:hover .jk-cmp-media img{transform:scale(1.04)}
 .jk-cmp-col h3{font-family:var(--display);font-size:22px;letter-spacing:-.02em;line-height:1.1}
-.jk-cmp-col h3 small{display:block;margin-bottom:8px;font:600 11px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.jk-cmp-col h3 small{display:block;min-height:11px;margin-bottom:8px;font:600 11px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
 .jk-cmp-col .specs{flex:1;font-size:14px;align-content:start}
 .jk-cmp-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .jk-cmp-more{font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .jk-cmp-more:hover{color:var(--text)}
 @media (max-width:960px){
+  .footer ul{gap:2px}
+  .footer ul a{display:inline-block;padding:8px 0}
   .jk-strip .trust{grid-template-columns:1fr 1fr}
   .jk-strip .trust>div{padding:16px 14px;border-top:1px solid var(--line)}
   .jk-strip .trust>div:nth-child(-n+2){border-top:0}

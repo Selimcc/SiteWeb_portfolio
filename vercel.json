@@ -3,6 +3,8 @@
   "rewrites": [
     { "source": "/lab/joskoo-9f4c2/site", "destination": "/api/joskoo-preview" },
     { "source": "/lab/joskoo-9f4c2/site/", "destination": "/api/joskoo-preview" },
+    { "source": "/lab/joskoo-9f4c2/v/:v", "destination": "/api/joskoo-preview?v=:v" },
+    { "source": "/lab/joskoo-9f4c2/v/:v/", "destination": "/api/joskoo-preview?v=:v" },
     { "source": "/lab/joskoo-9f4c2/site/css/:path*", "destination": "https://joskoo.com/css/:path*" },
     { "source": "/lab/joskoo-9f4c2/site/js/:path*", "destination": "https://joskoo.com/js/:path*" },
     { "source": "/lab/joskoo-9f4c2/site/uploads/:path*", "destination": "https://joskoo.com/uploads/:path*" },

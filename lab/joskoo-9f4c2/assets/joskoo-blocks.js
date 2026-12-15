@@ -28,7 +28,7 @@
       const out = Number(p.stock) <= 0;
       return `<article class="jk-cmp-col">
         <div class="jk-cmp-media" data-open="${esc(p.id)}"><img src="${esc(p.images && p.images[0])}" alt="${esc(p.name)}" loading="lazy"></div>
-        <h3>${p.badge ? `<small>${esc(p.badge)}</small>` : ''}${esc(p.name.replace(/^Feux additionnels\s+/i, ''))}</h3>
+        <h3><small>${esc(p.badge || '')}</small>${esc(p.name.replace(/^Feux additionnels\s+/i, ''))}</h3>
         <span class="price">${eur(p.price)}</span>
         <ul class="specs">${(p.specs || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
         <div class="jk-cmp-foot">
