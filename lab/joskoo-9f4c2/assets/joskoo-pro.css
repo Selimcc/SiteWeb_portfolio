@@ -39,7 +39,10 @@
 }
 
 /* 2. Base --------------------------------------------------- */
-html{scroll-padding-top:88px}
+/* color-scheme : les barres de défilement et les champs du navigateur passent en sombre
+   (elles restaient blanches sur fond noir, dans la page comme dans la fiche et le panier). */
+html{scroll-padding-top:88px;color-scheme:dark}
+.modal-box,.drawer,.rp-list,.jk-cmp{scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
 body{font-feature-settings:"ss01","cv11";text-rendering:optimizeLegibility}
 h1,h2,h3,h4{text-wrap:balance}
 p{text-wrap:pretty}

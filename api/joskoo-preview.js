@@ -112,6 +112,8 @@ module.exports = async (req, res) => {
     'body:has(.modal.open) .jk-bar,body:has(.drawer.open) .jk-bar{display:none}' +
     '@media (max-width:560px){.jk-bar a.jk-wide{display:none}}' +
     '@media (max-width:420px){.jk-bar{font-size:12px}.jk-bar a{padding:8px}}</style>';
+  // Dans un volet (présentation, côte à côte), pas de barre de défilement : on défile à la molette ou au doigt
+  if (embed) head += '<style>html{scrollbar-width:none}html::-webkit-scrollbar{display:none}</style>';
   let foot = '';
 
   if (version !== 'avant') {
