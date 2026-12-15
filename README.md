@@ -13,7 +13,9 @@ assets/photo.jpg    Profile photo
 assets/cv.pdf       CV
 assets/projects/    Optional project images (16:9)
 assets/fonts/       Self-hosted Inter font
-vercel.json         Vercel config (clean URLs)
+vercel.json         Vercel config (clean URLs, rewrites for the private preview below)
+api/joskoo-preview.js   Private client preview (see "Private previews")
+lab/                Private, unlisted pages for client work (noindex)
 workers/status/     Monitoring Worker → status.selim.ovh
 workers/ask/        "Ask Selim" AI assistant Worker → ask.selim.ovh
 ```
@@ -34,6 +36,12 @@ Everything lives in `js/data.js`:
 ## Shareable links
 
 Each view and each project has its own URL: `/#presentation`, `/#projets`, `/#projets/pricer`, `/#parcours`, `/#competences`, `/#contact`.
+
+## Private previews
+
+`lab/` holds unlisted pages shown to clients. They are not linked from the portfolio and are served with `X-Robots-Tag: noindex` (see `vercel.json`). The repository is public, so the addresses are hidden from search engines, not secret.
+
+- `lab/joskoo-9f4c2/` : redesign proposal for joskoo.com. `index.html` is the pitch page; `/lab/joskoo-9f4c2/site/` is a live preview served by `api/joskoo-preview.js`, which fetches joskoo.com on each visit and adds `assets/joskoo-pro.css` and `assets/joskoo-motion.js` (`?v=avant` shows the current site untouched). To remove the preview: delete the folder, the function and the `lab` lines in `vercel.json`.
 
 ## Run locally
 

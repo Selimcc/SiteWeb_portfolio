@@ -1,0 +1,235 @@
+/* ============================================================
+   JOSKOO — couche "pro" (à charger APRÈS css/style.css)
+   Même palette, même structure, mêmes classes : rien à changer dans shop.js.
+   Pour revenir en arrière : retirer la balise <link> de ce fichier.
+
+   Sommaire
+   1. Jetons (couleurs, rayons, rythme)
+   2. Base, accessibilité
+   3. En-tête
+   4. Boutons, puces, badges
+   5. Hero + animation d'entrée
+   6. Sections, catégories
+   7. Cartes produit
+   8. Pourquoi Joskoo, réassurance, guide, FAQ, appel final
+   9. Pied de page
+   10. Panier, fiche produit, commande
+   11. Défilement (barre de progression, parallaxe, apparitions)
+   12. Mobile
+   ============================================================ */
+
+/* 1. Jetons ------------------------------------------------- */
+:root{
+  /* palette d'origine, inchangée */
+  --bg:#07070a; --bg-2:#0e0f14; --surface:#13141b; --surface-2:#1a1c25;
+  --text:#f4f5f8; --muted:#9a9fae; --accent:#2f7bff; --accent-2:#22d3ee;
+  /* ajustements */
+  --line:rgba(255,255,255,.09); --line-2:rgba(255,255,255,.18);
+  --radius:14px; --radius-sm:10px; --radius-xs:8px;
+  --accent-soft:rgba(47,123,255,.12);
+  --ease:cubic-bezier(.22,.8,.2,1);
+  --space-section:clamp(72px,9vw,128px);
+  --glow:none;
+}
+
+/* 2. Base --------------------------------------------------- */
+html{scroll-padding-top:88px}
+body{font-feature-settings:"ss01","cv11";text-rendering:optimizeLegibility}
+h1,h2,h3,h4{text-wrap:balance}
+p{text-wrap:pretty}
+:focus-visible{outline:2px solid var(--accent-2);outline-offset:3px;border-radius:4px}
+section{padding:var(--space-section) 0}
+.price,.hp-price,.totals,.cart-count{font-variant-numeric:tabular-nums}
+
+/* 3. En-tête ------------------------------------------------ */
+.announce{font-size:12.5px;font-weight:600;letter-spacing:.04em;padding:7px 16px}
+.header{background:rgba(7,7,10,.6);transition:background .3s,border-color .3s,box-shadow .3s}
+.header .container{height:72px;transition:height .3s var(--ease)}
+.header.is-scrolled{background:rgba(7,7,10,.9);box-shadow:0 12px 32px -20px rgba(0,0,0,.9)}
+.header.is-scrolled .container{height:60px}
+.logo{font-size:22px;letter-spacing:.16em}
+.logo-dot{animation:none;width:8px;height:8px;box-shadow:0 0 0 4px var(--accent-soft)}
+.nav{gap:36px;font-size:14px}
+.nav a{padding:6px 0}
+.nav a::after{bottom:-2px;height:1.5px;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+.nav a.is-current{color:var(--text)}
+.nav a.is-current::after{width:100%}
+.icon-btn{border-radius:var(--radius-sm);width:44px;height:44px}
+.cart-count{border-radius:6px}
+
+/* 4. Boutons, puces, badges --------------------------------- */
+.btn{border-radius:var(--radius-sm);padding:15px 26px;font-size:15px;letter-spacing:.005em}
+.btn-primary{box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 2px rgba(0,0,0,.5)}
+.btn-primary:hover{transform:none;background:#4a8dff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 24px -12px var(--accent)}
+.btn-primary:active{transform:translateY(1px)}
+.btn-primary svg{transition:transform .25s var(--ease)}
+.btn-primary:hover svg{transform:translateX(4px)}
+.btn-ghost{background:rgba(255,255,255,.02)}
+.btn-ghost:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.32)}
+.btn-sm{border-radius:var(--radius-xs)}
+.chip{border-radius:var(--radius-xs);padding:9px 16px}
+.chip.active{background:var(--text);color:#07070a}
+.badge{border-radius:6px;padding:5px 9px;font-size:10.5px;letter-spacing:.09em;background:rgba(7,7,10,.72)}
+.badge.hot{background:var(--accent)}
+.kicker{display:inline-flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.16em}
+.kicker::before{content:"";width:22px;height:1.5px;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+
+/* 5. Hero --------------------------------------------------- */
+.hero-bg{background:radial-gradient(ellipse 55% 50% at 72% 46%,rgba(47,123,255,.13),transparent 70%),var(--bg)}
+.hero-e35 .hero-bg{background:radial-gradient(ellipse 55% 50% at 72% 46%,rgba(255,179,26,.08),transparent 70%),var(--bg)}
+.hero-grid{opacity:.18;background-size:72px 72px}
+.hero h1,.hero .hero-title{letter-spacing:-.04em;line-height:.96}
+.hero h1 .glow{filter:none}
+.eyebrow,.hero h1 .eyebrow{padding:0;border:0;background:none;border-radius:0;gap:10px;font-size:12px;letter-spacing:.16em;color:var(--muted);margin-bottom:22px}
+.eyebrow i{width:22px;height:1.5px;border-radius:0;box-shadow:none;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+.hero p.lead{line-height:1.6;max-width:46ch}
+.color-picker{margin-top:40px;padding-top:22px;border-top:1px solid var(--line);max-width:520px}
+.color-picker span{letter-spacing:.14em;font-size:11.5px}
+.mode,.fmode{border-radius:var(--radius-xs)}
+.mode{padding:9px 13px}
+.mode i{box-shadow:none}
+.mode i.rgb{box-shadow:none}
+.fmode b{border-radius:5px}
+.hero-product{border-radius:var(--radius);padding:14px 16px 14px 20px;background:rgba(14,15,20,.78)}
+.hero-product small{letter-spacing:.14em}
+.hero-product svg{transition:transform .25s var(--ease)}
+.hero-product:hover{transform:none;border-color:rgba(255,255,255,.34)}
+.hero-product:hover svg{transform:translateX(4px)}
+.hero-hint{letter-spacing:.04em}
+
+/* Animation d'entrée : active uniquement si joskoo-motion.js a posé .jk sur <html> */
+.jk .header{animation:jk-drop .7s var(--ease) both}
+.jk .hero .hero-content>*,
+.jk .hero .hero-product,
+.jk .hero .hero-hint{opacity:0;translate:0 26px;transition:opacity .9s var(--ease),translate .9s var(--ease)}
+.jk .hero .hero-3d{opacity:0;scale:1.06;transition:opacity 1.4s ease,scale 1.8s var(--ease)}
+.jk .hero.jk-in .hero-content>*,
+.jk .hero.jk-in .hero-product,
+.jk .hero.jk-in .hero-hint{opacity:1;translate:none}
+.jk .hero.jk-in .hero-3d{opacity:1;scale:1}
+.jk .hero.jk-in .hero-content>:nth-child(1){transition-delay:.10s}
+.jk .hero.jk-in .hero-content>:nth-child(2){transition-delay:.20s}
+.jk .hero.jk-in .hero-content>:nth-child(3){transition-delay:.30s}
+.jk .hero.jk-in .hero-content>:nth-child(4){transition-delay:.40s}
+.jk .hero.jk-in .hero-content>:nth-child(5){transition-delay:.50s}
+.jk .hero.jk-in .hero-3d{transition-delay:.15s}
+.jk .hero.jk-in .hero-product{transition-delay:.65s}
+.jk .hero.jk-in .hero-hint{transition-delay:.9s}
+@keyframes jk-drop{from{translate:0 -100%;opacity:0}}
+
+/* 6. Sections, catégories ----------------------------------- */
+.section-head{margin-bottom:clamp(32px,4vw,56px);align-items:flex-end}
+.section-head h2{letter-spacing:-.035em}
+.section-head p{font-size:15.5px;line-height:1.6}
+.cats{gap:16px}
+.cat{transform:none!important}
+.cat img{opacity:.9}
+.cat::after{background:linear-gradient(transparent 45%,rgba(7,7,10,.92))}
+.cat:hover{border-color:rgba(47,123,255,.55)}
+.cat-info h3{font-size:26px}
+.cat-info small{font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.cat-arrow{width:44px;height:44px;border-radius:var(--radius-sm);background:rgba(255,255,255,.1);color:#fff;border:1px solid var(--line-2);backdrop-filter:blur(8px)}
+.cat:hover .cat-arrow{transform:none;background:var(--accent);border-color:var(--accent)}
+.cat-arrow svg{transition:transform .3s var(--ease)}
+.cat:hover .cat-arrow svg{transform:translate(2px,-2px)}
+
+/* 7. Cartes produit ----------------------------------------- */
+.grid{gap:20px}
+.card,.card.tilt{transform:none!important;translate:0 0;transition:translate .35s var(--ease),border-color .3s,box-shadow .35s}
+.card:hover{translate:0 -4px;border-color:rgba(47,123,255,.5);box-shadow:0 24px 48px -28px rgba(0,0,0,.9)}
+.card-shine{display:none}
+.card-media{background:#0b0c10;border-bottom:1px solid var(--line)}
+.card-body{transform:none;padding:18px 18px 20px;display:flex;flex-direction:column}
+.card-cat{font-size:11px;letter-spacing:.14em;color:var(--accent)}
+.card h3{font-size:19px;letter-spacing:-.015em;margin:8px 0 6px}
+.card h3 a{transition:color .2s}
+.card:hover h3 a{color:#fff}
+.card p{line-height:1.5}
+.card-foot{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.price{font-size:21px;letter-spacing:-.01em}
+.add-btn{border-radius:var(--radius-xs);height:42px;padding:0 16px;background:transparent;color:var(--text);border:1px solid var(--line-2)}
+.add-btn:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.stock-low{font-size:12px}
+
+/* 8. Pourquoi, réassurance, guide, FAQ, appel final ---------- */
+.feature-split{gap:clamp(32px,5vw,72px)}
+.feature-visual{border-radius:var(--radius)}
+.floating-tag{animation:none;border-radius:var(--radius-sm);padding:12px 16px;font-size:12px;letter-spacing:.04em;color:var(--muted)}
+.floating-tag b{color:var(--text);font-size:20px;letter-spacing:-.01em}
+.feature-list{gap:0;border-top:1px solid var(--line);margin-top:28px}
+.feature-item{border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:20px 0;gap:18px}
+.feature-item:hover{transform:none;border-color:var(--line)}
+.feature-icon{border-radius:var(--radius-sm);background:var(--accent-soft)}
+.feature-item h4{font-size:16.5px;margin-bottom:4px}
+.feature-item p{line-height:1.55}
+.trust{border-radius:var(--radius)}
+.trust>div{padding:28px 24px;gap:10px;transition:background .25s}
+.trust>div:hover{background:var(--surface)}
+.trust svg{width:24px;height:24px}
+.guide{border-radius:var(--radius);padding:clamp(28px,4vw,52px);gap:32px}
+.guide-cols{gap:0}
+.guide-cols>*{padding:0 28px;border-left:1px solid var(--line)}
+.guide-cols>:first-child{padding-left:0;border-left:0}
+.guide p{line-height:1.65}
+.faq summary{padding:22px 0;font-size:17px;transition:color .2s}
+.faq summary:hover{color:#fff}
+.faq summary::after{width:32px;height:32px;flex-shrink:0;display:grid;place-items:center;border:1px solid var(--line-2);border-radius:var(--radius-xs);font-size:20px;line-height:1}
+.faq details p{line-height:1.65}
+.cta-final{border-radius:var(--radius);border-color:var(--line);background:radial-gradient(ellipse 70% 110% at 50% 125%,rgba(47,123,255,.28),transparent 62%),var(--bg-2)}
+
+/* 9. Pied de page ------------------------------------------- */
+.footer{margin-top:0;background:var(--bg-2)}
+.footer h5{letter-spacing:.14em;font-size:12px}
+.pay-icons span{border-radius:5px}
+
+/* 10. Panier, fiche produit, commande ----------------------- */
+.drawer{transition-duration:.4s}
+.qty{border-radius:var(--radius-xs)}
+.cart-line img{border-radius:var(--radius-xs)}
+.modal-box{border-radius:var(--radius)}
+.pdp-main{border-radius:var(--radius-sm)}
+.pdp-thumbs button{border-radius:var(--radius-xs)}
+.pdp-info{padding:44px 40px;gap:20px}
+.pdp-info h2{letter-spacing:-.03em}
+.specs{gap:0;border-top:1px solid var(--line)}
+.specs li{padding:11px 0;border-bottom:1px solid var(--line)}
+.pdp-perks div{border-radius:var(--radius-xs)}
+.checkout-summary{border-radius:0 var(--radius) var(--radius) 0}
+.field input,.field select,.field textarea,.dopt,.rp-item,.promo-form input,.rp-search input{border-radius:var(--radius-xs)}
+.toast{border-radius:var(--radius-sm)}
+.consent{border-radius:var(--radius)}
+
+/* 11. Défilement -------------------------------------------- */
+.reveal{transform:translateY(28px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+@supports (animation-timeline:scroll()){
+  /* barre de progression, sans JavaScript */
+  body::before{content:"";position:fixed;inset:0 0 auto 0;height:2px;z-index:60;transform-origin:0 50%;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));
+    animation:jk-progress linear both;animation-timeline:scroll(root)}
+  /* léger parallaxe sur les visuels de catégorie et le visuel "Pourquoi" */
+  .cat img,.feature-visual img{animation:jk-parallax linear both;animation-timeline:view();animation-range:entry 0% exit 100%}
+}
+@keyframes jk-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes jk-parallax{from{object-position:50% 35%}to{object-position:50% 65%}}
+
+/* 12. Mobile ------------------------------------------------ */
+@media (max-width:960px){
+  .header .container,.header.is-scrolled .container{height:62px}
+  .nav{top:62px}
+  .nav a.is-current::after{display:none}
+  .guide-cols>*{padding:20px 0 0;border-left:0;border-top:1px solid var(--line)}
+  .guide-cols>:first-child{padding-top:0;border-top:0}
+  .color-picker{margin-top:28px}
+}
+@media (max-width:560px){
+  .btn{padding:14px 20px}
+  .hero-ctas .btn{flex:1}
+  .card-body{padding:12px 12px 14px}
+  .card-foot{padding-top:10px;margin-top:10px}
+  .add-btn{height:40px}
+  .pdp-info{padding:28px 20px}
+}
+@media (prefers-reduced-motion:reduce){
+  .jk .hero .hero-content>*,.jk .hero .hero-product,.jk .hero .hero-hint,.jk .hero .hero-3d{opacity:1;translate:none;scale:1}
+  body::before{display:none}
+}

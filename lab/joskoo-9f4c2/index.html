@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Joskoo, nouvelle version : proposition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Document clair, les captures sombres du site font le contraste. Accent : le bleu Joskoo. */
+:root{--paper:#f6f6f3;--ink:#0c0d12;--soft:#5c6070;--rule:#dcdcd6;--card:#fff;--blue:#2f7bff;--cyan:#22d3ee;--night:#07070a;
+--display:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--ease:cubic-bezier(.22,.8,.2,1)}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.62 var(--body);-webkit-font-smoothing:antialiased}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit}
+h1,h2,h3{font-family:var(--display);font-weight:600;letter-spacing:-.03em;line-height:1.04;margin:0;text-wrap:balance}
+p{margin:0;text-wrap:pretty}
+.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+.label{font:600 12px/1 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--soft);display:flex;align-items:center;gap:12px}
+.label::before{content:"";width:26px;height:2px;background:linear-gradient(90deg,var(--blue),var(--cyan))}
+.btn{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 24px;border-radius:10px;font:600 15px/1 var(--body);text-decoration:none;border:1px solid var(--ink);transition:background .2s,color .2s,border-color .2s}
+.btn svg{width:18px;height:18px;transition:transform .25s var(--ease)}
+.btn:hover svg{transform:translateX(4px)}
+.btn-dark{background:var(--ink);color:#fff}
+.btn-dark:hover{background:var(--blue);border-color:var(--blue)}
+.btn-line:hover{background:var(--ink);color:#fff}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+section{padding:clamp(64px,9vw,120px) 0;border-top:1px solid var(--rule)}
+.sec-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(20px,5vw,72px);margin-bottom:clamp(32px,5vw,56px)}
+.sec-head h2{font-size:clamp(32px,4.6vw,54px);margin-top:18px}
+.sec-head p{color:var(--soft);font-size:18px;align-self:end;max-width:56ch}
+.r{opacity:1;transform:none;transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.js .r:not(.in){opacity:0;transform:translateY(22px)}
+@media (max-width:760px){.sec-head{grid-template-columns:1fr}body{font-size:16px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.js .r:not(.in){opacity:1;transform:none}}
+
+/* barre haute */
+.top{position:sticky;top:0;z-index:10;background:rgba(246,246,243,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--rule)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px}
+.brand{font:700 18px/1 var(--display);letter-spacing:.16em;display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand i{width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.brand span{font:500 13px/1 var(--body);letter-spacing:0;color:var(--soft)}
+.top nav{display:flex;gap:26px;font-size:14px;font-weight:500}
+.top nav a{text-decoration:none;color:var(--soft)}
+.top nav a:hover{color:var(--ink)}
+.top .btn{height:40px;padding:0 16px;font-size:14px}
+@media (max-width:860px){.top nav,.brand span{display:none}}
+
+/* ouverture */
+.open{border-top:0;padding:clamp(48px,7vw,96px) 0 0}
+.open h1{font-size:clamp(44px,8vw,104px);margin:22px 0 26px;max-width:14ch}
+.open h1 em{font-style:normal;background:linear-gradient(90deg,var(--blue),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.open .lead{font-size:clamp(18px,2vw,22px);color:var(--soft);max-width:52ch;line-height:1.5}
+.open .cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:34px}
+.open .meta{margin-top:20px;font-size:14px;color:var(--soft)}
+.stage{margin-top:clamp(40px,6vw,72px);background:var(--night);border-radius:16px 16px 0 0;padding:clamp(10px,1.6vw,18px) clamp(10px,1.6vw,18px) 0;overflow:hidden}
+.stage .chrome{display:flex;align-items:center;gap:7px;padding:4px 6px 12px}
+.stage .chrome i{width:9px;height:9px;border-radius:50%;background:#2a2c36}
+.stage .chrome span{margin-left:10px;font:500 12px/1 var(--body);color:#7d8294;letter-spacing:.02em}
+.stage a{display:block;border-radius:8px 8px 0 0;overflow:hidden}
+.stage img{width:100%;transition:transform 1.2s var(--ease)}
+.stage a:hover img{transform:scale(1.015)}
+
+/* en bref */
+.brief{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid var(--ink)}
+.brief>div{padding:28px 28px 8px 0;border-right:1px solid var(--rule)}
+.brief>div+div{padding-left:28px}
+.brief>div:last-child{border-right:0}
+.brief b{font:600 14px/1 var(--body);color:var(--blue);font-variant-numeric:tabular-nums}
+.brief h3{font-size:26px;margin:16px 0 12px}
+.brief p{color:var(--soft)}
+@media (max-width:760px){.brief{grid-template-columns:1fr}.brief>div,.brief>div+div{padding:24px 0;border-right:0;border-bottom:1px solid var(--rule)}}
+
+/* avant / après */
+.ba{display:grid;gap:clamp(28px,4vw,48px)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pair figure{margin:0;background:var(--night);border-radius:12px;padding:10px;position:relative}
+.pair img{border-radius:6px;width:100%}
+.pair figcaption{position:absolute;top:20px;left:20px;font:600 11px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;padding:7px 10px;border-radius:6px;background:rgba(7,7,10,.8);color:#c9ccd6;border:1px solid rgba(255,255,255,.16)}
+.pair figure.new figcaption{background:var(--blue);color:#fff;border-color:var(--blue)}
+.pair+p{color:var(--soft);font-size:15px;max-width:70ch;margin-top:-18px}
+.changes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(24px,5vw,72px);margin-top:clamp(36px,5vw,60px);border-top:1px solid var(--rule)}
+.changes div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--rule)}
+.changes dt{font-weight:600}
+.changes dd{margin:0;color:var(--soft)}
+@media (max-width:760px){.pair,.changes{grid-template-columns:1fr}.changes div{grid-template-columns:1fr;gap:4px}}
+
+/* référencement */
+.seo{background:var(--night);color:#f4f5f8;border-top:0}
+.seo .label{color:#9a9fae}
+.seo .sec-head p{color:#9a9fae}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);border-radius:12px;overflow:hidden}
+.facts div{background:#0e0f14;padding:28px 26px}
+.facts b{display:block;font:600 clamp(40px,5vw,60px)/1 var(--display);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.facts b small{font-size:.42em;letter-spacing:0;color:#9a9fae;margin-left:4px}
+.facts p{color:#9a9fae;font-size:15px;margin-top:14px}
+.facts p strong{color:#f4f5f8;font-weight:600}
+.serp{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:clamp(40px,6vw,72px)}
+.serp h3{font-size:22px;margin-bottom:16px;grid-column:1/-1}
+.res{background:#fff;color:#1b1c22;border-radius:12px;padding:22px 24px;font-family:Arial,Helvetica,sans-serif}
+.res .tag{font:600 11px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:#8a8d98;margin-bottom:16px}
+.res.new .tag{color:var(--blue)}
+.res .url{font-size:13px;color:#4b4e59;overflow-wrap:anywhere}
+.res .title{font-size:19px;color:#1a3fb0;margin:5px 0 6px;line-height:1.3}
+.res .desc{font-size:14px;line-height:1.5;color:#4b4e59}
+.res .rich{margin-top:10px;font-size:13px;color:#1b1c22;display:flex;gap:8px;flex-wrap:wrap}
+.res .rich span{padding:4px 8px;border:1px solid #d9dbe2;border-radius:5px}
+.res .why{margin-top:16px;padding-top:14px;border-top:1px solid #e6e7ec;font:400 14px/1.5 var(--body);color:#4b4e59}
+.serp .foot{grid-column:1/-1;font-size:13px;color:#7d8294}
+.plan{margin-top:clamp(40px,6vw,72px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(24px,5vw,72px);border-top:1px solid rgba(255,255,255,.14)}
+.plan div{padding:22px 0;border-bottom:1px solid rgba(255,255,255,.14)}
+.plan h3{font-size:20px;margin-bottom:8px}
+.plan p{color:#9a9fae;font-size:15.5px}
+.typo{margin-top:clamp(40px,6vw,72px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(20px,5vw,72px);align-items:start}
+.typo h3{font-size:clamp(24px,3vw,34px)}
+.typo p{color:#9a9fae}
+.typo p+p{margin-top:14px}
+.words{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.words span{font:500 14px/1 var(--body);padding:8px 12px;border:1px solid rgba(255,255,255,.18);border-radius:7px;color:#c9ccd6}
+.words span:first-child{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (max-width:760px){.facts,.serp,.plan,.typo{grid-template-columns:1fr}}
+
+/* étapes */
+.steps{list-style:none;margin:0;padding:0;counter-reset:s;border-top:2px solid var(--ink)}
+.steps li{counter-increment:s;display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1.4fr);gap:20px;padding:26px 0;border-bottom:1px solid var(--rule);align-items:start}
+.steps li::before{content:"0" counter(s);font:600 15px/1.6 var(--body);color:var(--blue);font-variant-numeric:tabular-nums}
+.steps h3{font-size:24px}
+.steps h3 small{display:block;margin-top:10px;font:600 11px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+.steps h3 small.ok{color:#11834b}
+.steps p{color:var(--soft)}
+@media (max-width:760px){.steps li{grid-template-columns:40px minmax(0,1fr)}.steps p{grid-column:2}}
+
+/* besoin + fin */
+.need{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.need div{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:24px}
+.need h3{font-size:20px;margin-bottom:8px}
+.need p{color:var(--soft);font-size:15.5px}
+@media (max-width:760px){.need{grid-template-columns:1fr}}
+.end{background:var(--ink);color:#fff;border-top:0;text-align:left}
+.end .wrap{display:flex;justify-content:space-between;align-items:center;gap:28px;flex-wrap:wrap}
+.end h2{font-size:clamp(34px,5.4vw,68px);max-width:14ch}
+.end .btn{background:#fff;color:var(--ink);border-color:#fff}
+.end .btn:hover{background:var(--blue);border-color:var(--blue);color:#fff}
+footer{background:var(--ink);color:#7d8294;font-size:13px;padding:0 0 32px}
+footer .wrap{border-top:1px solid rgba(255,255,255,.14);padding-top:20px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js')</script>
+
+<header class="top"><div class="wrap">
+  <a class="brand" href="#"><i></i>JOSKOO <span>Proposition de refonte</span></a>
+  <nav><a href="#ecran">À l'écran</a><a href="#seo">Référencement</a><a href="#etapes">Étapes</a><a href="#besoins">Besoins</a></nav>
+  <a class="btn btn-dark" href="/lab/joskoo-9f4c2/site/">Voir le site</a>
+</div></header>
+
+<section class="open"><div class="wrap">
+  <p class="label">Proposition · décembre 2026</p>
+  <h1>Le même Joskoo, <em>en plus net.</em></h1>
+  <p class="lead">La boutique garde ses couleurs, ses feux en 3D et ses habitudes. On affine la finition, on soigne l'arrivée sur le site, et on corrige ce qui empêche Google de bien lire les fiches produit.</p>
+  <div class="cta">
+    <a class="btn btn-dark" href="/lab/joskoo-9f4c2/site/">Ouvrir la nouvelle version <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a class="btn btn-line" href="/lab/joskoo-9f4c2/site/?v=avant">Comparer avec l'actuelle</a>
+  </div>
+  <p class="meta">L'aperçu affiche le vrai catalogue, en direct. La commande y est désactivée.</p>
+  <div class="stage">
+    <div class="chrome"><i></i><i></i><i></i><span>joskoo.com, nouvelle version</span></div>
+    <a href="/lab/joskoo-9f4c2/site/" aria-label="Ouvrir la nouvelle version du site"><img src="/lab/joskoo-9f4c2/img/accueil-apres.jpg" width="800" height="562" alt="Accueil de la nouvelle version : titre Roulez en lumière et paire de feux R7 en 3D"></a>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="brief">
+    <div class="r"><b>01</b><h3>Rien à réapprendre</h3><p>Même palette bleu et cyan sur noir, mêmes polices, même parcours d'achat. Un client habitué retrouve tout à sa place.</p></div>
+    <div class="r"><b>02</b><h3>Une finition de marque</h3><p>Des angles plus nets, moins d'effets, une arrivée sur le site mise en scène. Le site paraît plus établi sans changer de visage.</p></div>
+    <div class="r"><b>03</b><h3>Lisible par Google</h3><p>Chaque produit obtient sa vraie page, avec son prix et son stock déclarés. C'est le chantier qui rapporte le plus de visites.</p></div>
+  </div>
+</div></section>
+
+<section id="ecran"><div class="wrap">
+  <div class="sec-head">
+    <div><p class="label">À l'écran</p><h2>Ce qui change, ce qui reste</h2></div>
+    <p>Les captures viennent du vrai site, à gauche tel qu'il est aujourd'hui, à droite avec la nouvelle finition appliquée.</p>
+  </div>
+  <div class="ba">
+    <div class="pair r">
+      <figure><img src="/lab/joskoo-9f4c2/img/accueil-avant.jpg" width="800" height="562" loading="lazy" alt="Accueil actuel"><figcaption>Aujourd'hui</figcaption></figure>
+      <figure class="new"><img src="/lab/joskoo-9f4c2/img/accueil-apres.jpg" width="800" height="562" loading="lazy" alt="Accueil, nouvelle version"><figcaption>Nouvelle version</figcaption></figure>
+    </div>
+    <p>Accueil. Le titre garde son dégradé mais perd son halo, les boutons passent de la pilule à un angle franc, le sélecteur de modes s'aligne sous un filet.</p>
+    <div class="pair r">
+      <figure><img src="/lab/joskoo-9f4c2/img/boutique-avant.jpg" width="800" height="562" loading="lazy" alt="Boutique actuelle"><figcaption>Aujourd'hui</figcaption></figure>
+      <figure class="new"><img src="/lab/joskoo-9f4c2/img/boutique-apres.jpg" width="800" height="562" loading="lazy" alt="Boutique, nouvelle version"><figcaption>Nouvelle version</figcaption></figure>
+    </div>
+    <p>Boutique. Les cartes ne s'inclinent plus sous la souris, le prix et le bouton sont séparés du texte, la catégorie passe en bleu.</p>
+  </div>
+  <dl class="changes">
+    <div class="r"><dt>Arrivée</dt><dd>Le texte monte ligne par ligne, puis les feux 3D apparaissent. L'animation d'origine est conservée, elle est juste introduite.</dd></div>
+    <div class="r"><dt>Défilement</dt><dd>Une fine barre de progression en haut, un léger mouvement sur les photos, des apparitions plus douces.</dd></div>
+    <div class="r"><dt>En-tête</dt><dd>Il se resserre dès qu'on descend et indique la section en cours.</dd></div>
+    <div class="r"><dt>Détails retirés</dt><dd>Le point qui clignote, les étiquettes qui flottent, les reflets au survol. Ce sont eux qui donnaient l'impression d'un modèle tout fait.</dd></div>
+    <div class="r"><dt>Clavier</dt><dd>Chaque bouton et chaque lien montre clairement où l'on se trouve quand on navigue sans souris.</dd></div>
+    <div class="r"><dt>Inchangé</dt><dd>Le panier, le paiement, le choix du point relais et les codes promo.</dd></div>
+  </dl>
+</div></section>
+
+<section class="seo" id="seo"><div class="wrap">
+  <div class="sec-head">
+    <div><p class="label">Référencement</p><h2>Être trouvé, pas seulement être beau</h2></div>
+    <p>Le site a déjà de bonnes bases : plan du site, balises de partage, questions fréquentes déclarées. Trois points mesurés le 15 décembre 2026 le freinent.</p>
+  </div>
+  <div class="facts r">
+    <div><b>9</b><p><strong>fiches produit, une seule page.</strong> Chaque adresse de produit renvoie le contenu de l'accueil. Google ne voit ni la description ni le prix du produit demandé.</p></div>
+    <div><b>431<small>Ko</small></b><p><strong>pour la photo la plus lourde.</strong> Plusieurs dépassent 250 Ko. Sur mobile, la page met plus longtemps à s'afficher et Google en tient compte.</p></div>
+    <div><b>196<small>Ko</small></b><p><strong>de moteur 3D chargés partout,</strong> y compris sur les pages qui n'affichent aucun modèle.</p></div>
+  </div>
+
+  <div class="serp r">
+    <h3>Ce qu'on vise dans les résultats, pour le E35</h3>
+    <div class="res">
+      <p class="tag">Aujourd'hui</p>
+      <p class="url">joskoo.com › ?produit=e35</p>
+      <p class="title">Feux additionnels E35 — 120,00 € | JOSKOO</p>
+      <p class="desc">Multifonctions : feu de route, clignotant et signature lumineuse en un seul bloc.</p>
+      <p class="why">Le titre est bon, mais derrière, la page est celle de l'accueil. Rien ne distingue cette fiche des huit autres.</p>
+    </div>
+    <div class="res new">
+      <p class="tag">Objectif</p>
+      <p class="url">joskoo.com › produit › feux-additionnels-e35</p>
+      <p class="title">Feux additionnels E35 pour moto, 120 € | Joskoo</p>
+      <p class="desc">Feux additionnels LED E35 : signature en Y, feu de route blanc ou jaune, clignotant intégré, 4 programmes flash. Fixation universelle.</p>
+      <p class="rich"><span>120,00 €</span><span>En stock</span><span>Livraison offerte</span></p>
+      <p class="why">Une vraie page, une adresse lisible, et le prix, le stock et la livraison déclarés à Google.</p>
+    </div>
+    <p class="foot">Illustration. L'affichage réel dépend de Google, qui décide seul d'afficher ou non le prix et le stock.</p>
+  </div>
+
+  <div class="plan">
+    <div class="r"><h3>De vraies pages produit</h3><p>Une adresse par produit, avec son titre, sa description et ses caractéristiques dans la page. Les anciennes adresses redirigent vers les nouvelles, aucun lien n'est perdu.</p></div>
+    <div class="r"><h3>Des pages par catégorie</h3><p>Feux additionnels moto, logos LED, housses de selle : trois pages qui visent les recherches de ceux qui ne connaissent pas encore la marque.</p></div>
+    <div class="r"><h3>Prix et stock déclarés</h3><p>Chaque fiche annonce son prix, sa disponibilité, la livraison et le délai de retour dans le format que lisent les moteurs de recherche.</p></div>
+    <div class="r"><h3>Un site plus rapide</h3><p>Photos allégées et dimensionnées, moteur 3D réservé à l'accueil, polices hébergées sur le site.</p></div>
+    <div class="r"><h3>Le guide en vraie page</h3><p>« Bien choisir ses feux additionnels » devient un article complet, qui répond aux questions que les motards tapent avant d'acheter.</p></div>
+    <div class="r"><h3>Tout suit le catalogue</h3><p>Un produit ajouté au catalogue crée seul sa page, son entrée dans le plan du site et ses informations pour Google.</p></div>
+  </div>
+
+  <div class="typo r">
+    <h3>Et quand le nom est mal tapé ?</h3>
+    <div>
+      <p>Google corrige de lui-même le nom d'une marque qu'il connaît. Le travail consiste donc à installer la marque : compte Search Console, fiche d'établissement Google, même nom et même lien sur Instagram et TikTok.</p>
+      <p>Les variantes sont aussi déclarées dans les informations de la boutique, sans apparaître à l'écran. Les noms de domaine proches encore libres peuvent être achetés et redirigés.</p>
+      <div class="words"><span>joskoo</span><span>josko</span><span>joscoo</span><span>joskou</span><span>joskoo moto</span><span>joskoo xr</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="etapes"><div class="wrap">
+  <div class="sec-head">
+    <div><p class="label">Étapes</p><h2>Dans quel ordre</h2></div>
+    <p>Chaque étape se livre seule et peut être annulée sans toucher aux autres.</p>
+  </div>
+  <ol class="steps">
+    <li class="r"><h3>La finition<small class="ok">Prête, visible dans l'aperçu</small></h3><p>Deux fichiers ajoutés au site existant. Rien n'est remplacé : les retirer suffit pour revenir à la version actuelle.</p></li>
+    <li class="r"><h3>Les pages produit<small>À faire, côté serveur</small></h3><p>Vraies pages, adresses lisibles, redirections, prix et stock déclarés. C'est l'étape qui pèse le plus sur le référencement.</p></li>
+    <li class="r"><h3>La vitesse et les photos<small>À faire</small></h3><p>Allègement des images et du chargement. De nouvelles photos sur un même fond sombre donneraient à la boutique une vraie cohérence.</p></li>
+    <li class="r"><h3>La marque sur Google<small>À faire, avec le gérant</small></h3><p>Search Console, fiche d'établissement, catégories, guide. Les effets se mesurent sur plusieurs semaines, pas du jour au lendemain.</p></li>
+  </ol>
+</div></section>
+
+<section id="besoins"><div class="wrap">
+  <div class="sec-head">
+    <div><p class="label">Besoins</p><h2>Ce qu'il faut pour avancer</h2></div>
+    <p>Trois accès, rien d'autre.</p>
+  </div>
+  <div class="need">
+    <div class="r"><h3>Le code du site</h3><p>Un accès au dépôt ou une copie des fichiers serveur, pour créer les pages produit.</p></div>
+    <div class="r"><h3>Google Search Console</h3><p>Un accès au compte, ou sa création, pour suivre les recherches et envoyer le plan du site.</p></div>
+    <div class="r"><h3>Les photos d'origine</h3><p>Les fichiers en pleine qualité, pour les alléger proprement plutôt que de recompresser celles en ligne.</p></div>
+  </div>
+</div></section>
+
+<section class="end"><div class="wrap">
+  <h2>Le plus simple est de le voir.</h2>
+  <a class="btn" href="/lab/joskoo-9f4c2/site/">Ouvrir la nouvelle version <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div></section>
+<footer><div class="wrap"><span>Proposition préparée par Selim Jabnoun</span><span>Page privée, non référencée</span></div></footer>
+
+<script>
+(() => {
+  const els = document.querySelectorAll('.r');
+  if (!('IntersectionObserver' in window)) { els.forEach(e => e.classList.add('in')); return; }
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  els.forEach(e => io.observe(e));
+})();
+</script>
+</body>
+</html>
