@@ -34,7 +34,7 @@ export const SERVICES = [
   { id: "miles-bpm", name: "MILES.BPM", desc: "Mes sons en écoute, miles.selim.ovh", group: "Musique", url: "https://miles.selim.ovh/", contains: "MILES.BPM", link: "https://miles.selim.ovh" },
 
   // Infrastructure
-  { id: "mail", name: "Messagerie contact@selim.ovh", desc: "Mails reçus via Cloudflare Email Routing", group: "Infrastructure", type: "dns-mx", domain: "selim.ovh" },
+  { id: "mail", name: "Messagerie @selim.ovh", desc: "selim@ et contact@, reçus via Cloudflare Email Routing", group: "Infrastructure", type: "dns-mx", domain: "selim.ovh" },
   { id: "domain", name: "Nom de domaine selim.ovh", desc: "Enregistré chez OVHcloud", group: "Infrastructure", type: "domain", domain: "selim.ovh", rdap: "https://rdap.nic.ovh/domain/selim.ovh" },
 ];
 

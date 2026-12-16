@@ -15,7 +15,7 @@ window.SITE = {
     status: "En alternance chez Amerigo Group",
     photo: "assets/photo.jpg",
     cv: "assets/cv.pdf",
-    email: "contact@selim.ovh",
+    email: "selim@selim.ovh",
     assistant: "https://ask.selim.ovh",          // Ask Selim, l'assistant IA (retirer la ligne pour masquer le bouton)
     statusPage: "https://status.selim.ovh",      // page d'état des services (voyant dans la colonne de gauche)
     linkedin: "https://www.linkedin.com/in/selim-jabnoun",

@@ -374,7 +374,7 @@ export function renderPage(data, now, script) {
 </main>
 <footer class="wrap foot">
   <p>Un Worker Cloudflare interroge chaque service toutes les 10 minutes et garde l'historique dans une base SQLite (Durable Object). Après deux échecs d'affilée, je reçois une alerte par e-mail, puis une autre au rétablissement.</p>
-  <p class="foot-links"><a href="https://github.com/Selimcc/SiteWeb_portfolio/tree/main/workers/status">Code source</a><a href="https://selim.ovh">Portfolio</a><a href="mailto:contact@selim.ovh?subject=Probl%C3%A8me%20sur%20un%20de%20tes%20services">Signaler un problème</a><a href="/app/frequentation" rel="nofollow">Espace privé</a></p>
+  <p class="foot-links"><a href="https://github.com/Selimcc/SiteWeb_portfolio/tree/main/workers/status">Code source</a><a href="https://selim.ovh">Portfolio</a><a href="mailto:selim@selim.ovh?subject=Probl%C3%A8me%20sur%20un%20de%20tes%20services">Signaler un problème</a><a href="/app/frequentation" rel="nofollow">Espace privé</a></p>
 </footer>
 <script>${script}</script>
 </body>

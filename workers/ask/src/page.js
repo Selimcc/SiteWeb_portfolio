@@ -65,7 +65,7 @@ ${key ? `<div class="ts" id="ts"></div>` : ""}
   <textarea id="q" rows="1" maxlength="500" placeholder="Posez votre question…" aria-label="Votre question"></textarea>
   <button class="send" id="send" type="submit" aria-label="Envoyer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
 </form>
-<p class="note">Réponses générées par IA, qui peuvent contenir des erreurs. En cas de doute : <a href="mailto:contact@selim.ovh">contact@selim.ovh</a></p>
+<p class="note">Réponses générées par IA, qui peuvent contenir des erreurs. En cas de doute : <a href="mailto:selim@selim.ovh">selim@selim.ovh</a></p>
 </div>
 <script>
 (() => {
@@ -181,7 +181,7 @@ ${key ? `<div class="ts" id="ts"></div>` : ""}
       let res = await post(text, wait);
       // Passe expirée ou nouvelle adresse IP (passage du Wi-Fi à la 4G…) : une nouvelle vérification
       if (res && res.status === 403 && SITEKEY) { pass = null; res = await post(text, wait); }
-      if (!res || res.status === 403) return fail("La vérification anti-robot n'a pas abouti. Réessayez dans un instant, ou écrivez directement à Selim : contact@selim.ovh");
+      if (!res || res.status === 403) return fail("La vérification anti-robot n'a pas abouti. Réessayez dans un instant, ou écrivez directement à Selim : selim@selim.ovh");
       if (res.status === 429) return fail("Trop de requêtes en peu de temps. Patientez quelques secondes, puis réessayez.");
       if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
       pass = res.headers.get("x-ask-pass") || pass;
@@ -211,7 +211,7 @@ ${key ? `<div class="ts" id="ts"></div>` : ""}
         history.splice(0, Math.max(0, history.length - 6));
       }
     } catch (e) {
-      fail("Connexion impossible pour le moment. Vous pouvez écrire directement à Selim : contact@selim.ovh");
+      fail("Connexion impossible pour le moment. Vous pouvez écrire directement à Selim : selim@selim.ovh");
     } finally {
       busy = false; sendBtn.disabled = false; q.focus();
     }

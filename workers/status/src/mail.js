@@ -1,6 +1,6 @@
 // Envoi des alertes par mail via le binding send_email de Cloudflare.
 // Gratuit : sur le plan Free, l'envoi est autorisé vers les adresses de destination vérifiées
-// dans Email Routing (ici le Gmail de Selim, qui reçoit aussi contact@selim.ovh).
+// dans Email Routing (ici le Gmail de Selim, qui reçoit aussi selim@ et contact@selim.ovh).
 import { EmailMessage } from "cloudflare:email";
 import { esc } from "./util.js";
 
