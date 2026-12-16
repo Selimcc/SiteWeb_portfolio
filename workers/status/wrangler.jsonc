@@ -3,6 +3,10 @@
   "name": "selim-status",
   "main": "src/index.js",
   "compatibility_date": "2026-10-01",
+  // Les vérifications passent par internet, comme un visiteur. Sans ce réglage, Cloudflare bloque l'appel
+  // d'un Worker vers un autre Worker du même compte (Shred, sur workers.dev) : « HTTP 404 » depuis le
+  // 14 décembre 2026 (erreur 1042 dans la documentation de Cloudflare).
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "observability": { "enabled": true },
   // La police Inter est importée comme donnée binaire et servie sur /inter.woff2.
   "rules": [
