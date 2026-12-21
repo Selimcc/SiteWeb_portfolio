@@ -46,6 +46,7 @@
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     chat: '<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>',
     award: '<circle cx="12" cy="9" r="6"/><path d="m8.5 13.8-1.5 7.2 5-2.8 5 2.8-1.5-7.2"/>',
+    expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   };
   const icon = (n, s = 18) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n]}</svg>`;
 
@@ -237,9 +238,11 @@
   }
 
   function drawerContent(p) {
-    const labels = { github: "Code sur GitHub", demo: "Voir la démo" };
+    const labels = { github: "Code sur GitHub", demo: "Voir la démo", architecture: "Voir l'architecture" };
     const links = Object.entries(p.links || {}).filter(([, url]) => url)
-      .map(([k, url]) => `<a class="btn btn-sm${k === "demo" ? "" : " btn-sec"}" href="${esc(url)}" target="_blank" rel="noopener" data-ev="${k === "demo" ? "demo" : "code"}">${esc(labels[k] || k)} ${icon("ext", 15)}</a>`).join("");
+      .map(([k, url]) => k === "architecture"
+        ? `<button type="button" class="btn btn-sm" data-arch="${esc(url)}" data-ev="demo" aria-haspopup="dialog">${esc(labels[k])} ${icon("expand", 15)}</button>`
+        : `<a class="btn btn-sm${k === "demo" ? "" : " btn-sec"}" href="${esc(url)}" target="_blank" rel="noopener" data-ev="${k === "demo" ? "demo" : "code"}">${esc(labels[k] || k)} ${icon("ext", 15)}</a>`).join("");
     return `
       ${p.image ? `<div class="thumb"><img src="${esc(p.image)}" alt=""></div>` : ""}
       <div class="d-head">
@@ -335,6 +338,44 @@
     location.hash = `${state.view}/${list[(i + dir + list.length) % list.length].id}`;
   }
 
+  /* ---------------- Vue plein écran d'un projet (lien `architecture`) ----------------
+     L'iframe n'est créée qu'au clic, pour que la page (une scène 3D) ne se charge pas avant.
+     Avec ?overlay, la page affiche sa propre croix ; un clic dessus, ou Échap quand le focus y est,
+     envoie postMessage({ type: "architecture:close" }). */
+  let arch = null;
+  function openArchitecture(btn) {
+    if (arch) return;
+    const url = btn.dataset.arch;
+    const box = document.createElement("div");
+    box.className = "arch";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-label", "Architecture du pipeline");
+    const frame = document.createElement("iframe");
+    frame.title = "Architecture du pipeline";
+    frame.setAttribute("allow", "fullscreen");
+    frame.src = `${url}${url.includes("?") ? "&" : "?"}overlay`;
+    box.append(frame);
+    // Le reste de la page devient inerte (ni clic ni Tab derrière la vue) et ne défile plus
+    const behind = [...document.body.children].filter((el) => !el.inert);
+    document.body.append(box);
+    behind.forEach((el) => (el.inert = true));
+    document.documentElement.classList.add("arch-open");
+    arch = { box, frame, btn, behind };
+    frame.addEventListener("load", () => { if (arch?.frame === frame) frame.focus(); });
+    frame.focus();
+  }
+
+  function closeArchitecture(restoreFocus = true) {
+    if (!arch) return;
+    const { box, btn, behind } = arch;
+    arch = null;
+    behind.forEach((el) => (el.inert = false));
+    document.documentElement.classList.remove("arch-open");
+    box.remove();
+    if (restoreFocus && btn.isConnected) btn.focus({ preventScroll: true });
+  }
+
   /* ---------------- Navigation entre vues ---------------- */
   function show(view, animate) {
     view = ALIASES[view] ?? view;
@@ -366,6 +407,7 @@
   }
 
   function route() {
+    closeArchitecture(false);   // retour arrière du navigateur : la vue plein écran se ferme avec la fiche
     const [view, id] = location.hash.replace(/^#\/?/, "").split("/");
     show(view, state.view !== null);
     if (id && projectsById[id]) openProject(id);
@@ -458,7 +500,7 @@
     if (Object.keys(t).length) beacon({ k: "more", t });
   }
   function trackClick(e) {
-    const a = e.target.closest("a[href], [data-ask], #copy-mail");
+    const a = e.target.closest("a[href], [data-ask], [data-ev], #copy-mail");
     if (!a) return;
     const href = a.getAttribute("href") || "";
     let ev = a.dataset.ev
@@ -557,9 +599,10 @@
 
     // Clics délégués
     document.addEventListener("click", (e) => {
-      const t = e.target.closest("[data-nav],[data-tab],[data-project],[data-close],[data-step],[data-ask],[data-ask-close],#copy-mail");
+      const t = e.target.closest("[data-nav],[data-tab],[data-project],[data-close],[data-step],[data-ask],[data-ask-close],[data-arch],#copy-mail");
       if (!t) return;
-      if (t.hasAttribute("data-ask")) openAsk();
+      if (t.dataset.arch) openArchitecture(t);
+      else if (t.hasAttribute("data-ask")) openAsk();
       else if (t.hasAttribute("data-ask-close")) closeAsk();
       else if (t.dataset.nav) location.hash = t.dataset.nav;
       else if (t.dataset.tab) setFilter(t.dataset.tab);
@@ -577,6 +620,7 @@
 
     // Clavier : Échap ferme, ←/→ change de projet
     document.addEventListener("keydown", (e) => {
+      if (arch) { if (e.key === "Escape") closeArchitecture(); return; }   // vue plein écran : Échap ne ferme qu'elle
       if (e.key === "Escape" && !$("#askp")?.hidden) return closeAsk();
       if (!state.open) return;
       if (e.key === "Escape") location.hash = state.view;
@@ -587,6 +631,8 @@
     // Échap pressé dans l'iframe de l'assistant (le focus y est, la page ne reçoit pas la touche)
     addEventListener("message", (e) => {
       if (e.data === "ask:close" && P.assistant && e.origin === new URL(P.assistant).origin) closeAsk();
+      // Croix ou Échap dans la vue plein écran (seul le message de son iframe est écouté)
+      if (arch && e.source === arch.frame.contentWindow && e.data?.type === "architecture:close") closeArchitecture();
     });
 
     addEventListener("hashchange", route);

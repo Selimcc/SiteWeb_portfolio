@@ -6,6 +6,7 @@
    - Au-delà de 6 projets, une catégorie est paginée automatiquement.
    - `image` (optionnel) : "assets/projects/mon-projet.jpg", format 16:9.
    - `links` (optionnel) : { github: "https://…", demo: "https://…" }.
+     `architecture: "projets/<id>/architecture.html"` ajoute un bouton qui ouvre cette page en plein écran.
    - Dans les textes, *mot* s'affiche dans la couleur d'accent.
    ============================================================ */
 window.SITE = {
@@ -411,6 +412,23 @@ window.SITE = {
     },
 
     /* ---------- PASSION ---------- */
+    {
+      id: "pipeline-video-ia", cat: "fun", status: "En production", year: "2026",
+      title: "Pipeline vidéo IA autonome",
+      where: "Projet personnel · code privé",
+      image: "assets/projects/pipeline-video-ia.webp",
+      tagline: "Du script à la publication sans intervention : images, voix, animation sur GPU, contrôle qualité par IA et montage, validés depuis Telegram.",
+      context: "Un pipeline qui fabrique et publie des vidéos tout seul. Chaque matin, Claude écrit les scripts ; GitHub Actions dessine les plans, enregistre la voix, anime chaque plan sur GPU et monte la vidéo avec des sous-titres calés au mot près. Je valide depuis Telegram ; sans réponse, la vidéo part seule au bon créneau, seulement si chaque plan est animé et vérifié.",
+      did: [
+        "Contrôle qualité automatique : chaque clip doit bouger, ne pas scintiller et partir de son image, puis Gemini le compare aux références ; un plan douteux est refait.",
+        "Résilient : un Worker Cloudflare réveille les workflows chaque minute, relance une animation bloquée et bascule sur un GPU de secours quand le GPU gratuit traîne, avec un budget plafonné.",
+        "0 € par mois : uniquement des offres gratuites (GitHub Actions, Cloudflare, Kaggle, Gemini, crédits Modal).",
+        "Tests automatisés à chaque push (pytest et node:test)."
+      ],
+      learned: "Une IA qui publie seule a besoin de garde-fous : tout est vérifié, ou rien ne part.",
+      stack: ["Python", "GitHub Actions", "Cloudflare Workers", "Workers AI (FLUX.2)", "Gemini", "FastWan 2.2", "Kaggle", "Modal", "ffmpeg", "Whisper", "Telegram Bot API", "Three.js"],
+      links: { architecture: "projets/pipeline-video-ia/architecture.html" }
+    },
     {
       id: "neonpad", live: "neonpad", cat: "fun", status: "En ligne", year: "2026",
       title: "NeonPad",

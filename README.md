@@ -13,6 +13,7 @@ assets/photo.jpg    Profile photo
 assets/cv.pdf       CV
 assets/projects/    Optional project images (16:9)
 assets/fonts/       Self-hosted Inter font
+projets/<id>/       Standalone pages opened full screen from a project panel (3D architecture view)
 vercel.json         Vercel config (clean URLs, rewrites for the private preview below)
 api/joskoo-preview.js   Private client preview (see "Private previews")
 lab/                Private, unlisted pages for client work (noindex)
@@ -27,6 +28,7 @@ Everything lives in `js/data.js`:
 - **Add a project**: copy a block in `projects`, give it a unique `id` and a `cat` (`travail`, `apprentissage` or `fun`). Counters and tabs update automatically.
 - **Hide a project** without deleting it: `hidden: true`.
 - **Links**: `links: { github: "https://…", demo: "https://…" }`.
+- **Full-screen view**: `links: { architecture: "projets/<id>/architecture.html" }` adds a *Voir l'architecture* button. The page is loaded in a full-screen iframe only when the button is clicked, with `?overlay` added to its address; it closes on Escape or when the page sends `postMessage({ type: "architecture:close" })`.
 - **Image**: `image: "assets/projects/name.jpg"`.
 - **Featured project** on the home view: `person.now`.
 - **Live status**: `live: "<service id>"` makes the project badge follow its real state on status.selim.ovh (`workers/status/src/services.js`).

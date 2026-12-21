@@ -210,7 +210,7 @@ a.crow:hover{background:#FAFBFC}
 .drawer.open .drawer-panel{transform:none}
 .drawer-bar{display:flex;align-items:center;justify-content:space-between;padding:14px 20px 14px 32px;border-bottom:1px solid var(--line)}
 .drawer-pos{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.drawer-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:28px 32px 32px;display:grid;align-content:start;gap:24px}
+.drawer-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:28px 32px 32px;display:grid;align-content:start;grid-auto-rows:max-content;gap:24px} /* max-content : l'image d'un projet garde toute sa hauteur quand la fiche dépasse l'écran */
 .drawer-body .thumb{margin:0;border:1px solid var(--line);border-radius:var(--r)}
 .d-head .pc-top{justify-content:flex-start;gap:12px}
 .d-head h2{font-size:1.75rem;line-height:1.2;font-weight:700;letter-spacing:-.025em;color:var(--ink);margin-top:10px}
@@ -432,6 +432,12 @@ a.crow:hover{background:#FAFBFC}
 .askp-title strong{font-size:15px;color:var(--ink)}
 .askp-title span{font-size:12.5px;color:var(--muted)}
 .askp iframe{flex:1;width:100%;border:0;background:#fff}
+
+/* Vue plein écran ouverte depuis une fiche projet (lien `architecture`), y compris sur mobile */
+.arch{position:fixed;inset:0;z-index:200;background:#05070c;animation:arch-in .25s ease both}
+.arch iframe{display:block;width:100%;height:100%;border:0;background:#05070c}
+html.arch-open,html.arch-open body{overflow:hidden}
+@keyframes arch-in{from{opacity:0}}
 
 /* Voyant d'état des services (pied de la page Contact) */
 .svc-status{display:inline-flex;align-items:center;gap:7px}
