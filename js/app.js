@@ -31,6 +31,26 @@
 
   const state = { view: null, filter: "all", open: null, navToken: 0, lastFocus: null };
 
+  /* ---------------- Transitions (View Transitions API) ----------------
+     `kind` pose une classe sur <html> le temps de la transition ; le CSS décide de ce qui bouge :
+     "nav" (changement de rubrique), "filter" (les cartes se réordonnent), "proj" (la carte devient la fiche).
+     Sans prise en charge, ou si l'utilisateur limite les animations, renvoie null : l'appelant fait sans. */
+  const root = document.documentElement;
+  const canVT = typeof document.startViewTransition === "function" && !reduce;
+  let vtToken = 0;
+  function vt(kind, update, back = false) {
+    if (!canVT || document.visibilityState !== "visible") return null;
+    const token = ++vtToken;
+    root.classList.remove("vt-nav", "vt-filter", "vt-proj", "vt-back");
+    root.classList.add("vt", `vt-${kind}`);
+    root.classList.toggle("vt-back", back);
+    const t = document.startViewTransition(update);
+    t.finished.catch(() => {}).finally(() => {
+      if (token === vtToken) root.classList.remove("vt", "vt-nav", "vt-filter", "vt-proj", "vt-back");
+    });
+    return t;
+  }
+
   /* ---------------- Icônes (traits simples) ---------------- */
   const PATHS = {
     pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
@@ -64,7 +84,7 @@
   const tags = (list, max) => `<div class="tags">${list.slice(0, max ?? list.length).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>`;
 
   const projectCard = (p, i) => `
-    <button class="pcard st" style="--i:${i}" data-project="${esc(p.id)}">
+    <button class="pcard st" style="--i:${i};--vt:p-${esc(p.id)};--c:var(--c-${p.cat})" data-project="${esc(p.id)}">
       ${p.image ? `<div class="thumb"><img src="${esc(p.image)}" alt="" loading="lazy" decoding="async"></div>` : ""}
       <div class="pc-top"><span>${esc(p.where)}</span>${badge(p.status, p.live)}</div>
       <h3>${esc(p.title)}<span class="pc-go">${icon("arrow", 16)}</span></h3>
@@ -112,31 +132,40 @@
     const m = P.headline.match(/\{rotate\}([.!?…]?)/);
     const punct = m ? m[1] : "";
     const rotP = punct ? rot.replace(/<\/span>(?=<span|<\/span>$)/g, `${esc(punct)}</span>`) : rot;
-    const headline = rich(P.headline.replace(`{rotate}${punct}`, "{rotate}")).replace("{rotate}", rotP);
+    // Titre découpé mot à mot (chaque mot se lève à l'arrivée) ; le mot qui défile compte pour un mot
+    const word = (html, i) => `<span class="w" style="--w:${i}"><span>${html}</span></span>`;
+    const headline = P.headline.replace(`{rotate}${punct}`, "{rotate}").split(/\s+/)
+      .map((w, i) => word(w === "{rotate}" ? rotP : rich(w), i)).join(" ");
     const featured = (P.featured || []).map((id) => projectsById[id]).filter(Boolean);
     return `
     <section class="view" data-view="presentation" aria-labelledby="t-presentation">
-      <p class="kicker st" style="--i:0">Présentation</p>
-      <h1 class="title st" style="--i:0" id="t-presentation">${headline}</h1>
       <div class="hero">
-        <div class="summary st" style="--i:1">${A.summary.map((t) => `<p>${rich(t)}</p>`).join("")}</div>
-        <div class="stats st" style="--i:2">${stats}</div>
+        <div class="hero-main">
+          <p class="kicker st" style="--i:0">Présentation</p>
+          <h1 class="title display" id="t-presentation">${headline}</h1>
+          <div class="summary st" style="--i:3">${A.summary.map((t) => `<p>${rich(t)}</p>`).join("")}</div>
+          <div class="hero-cta st" style="--i:4">
+            <a class="btn btn-lg" href="#projets">Voir mes ${PROJECTS.length} projets ${icon("arrow", 17)}</a>
+            <a class="btn btn-sec btn-lg" href="#contact">Me contacter</a>
+          </div>
+        </div>
+        <div class="stats st" style="--i:5">${stats}</div>
       </div>
       <div class="two">
         ${now ? `
-        <a class="card feature st" style="--i:3" href="#presentation/${esc(now.id)}">
+        <a class="card feature st" style="--i:6" href="#presentation/${esc(now.id)}">
           <p class="label"><span class="dot" aria-hidden="true"></span>En ce moment</p>
           <h3>${esc(now.title)}</h3>
           <p class="txt">${rich(now.tagline)}</p>
           <span class="link">Voir le projet ${icon("arrow", 15)}</span>
         </a>` : ""}
-        <div class="card approach st" style="--i:4">
+        <div class="card approach st" style="--i:7">
           <p class="label">Ma façon de travailler</p>
           <ul>${A.approach.map((x) => `<li><strong>${esc(x.title)}</strong><span>${esc(x.text)}</span></li>`).join("")}</ul>
         </div>
       </div>
       ${featured.length ? `
-      <div class="highlights st" style="--i:5">
+      <div class="highlights st" style="--i:8">
         <div class="hl-head"><p class="label">Projets phares</p><a class="link" href="#projets">Voir les ${PROJECTS.length} projets ${icon("arrow", 15)}</a></div>
         <div class="hl-grid">${featured.map((p) => `
           <button class="mini" data-project="${esc(p.id)}" style="--c:var(--c-${p.cat})">
@@ -146,7 +175,7 @@
           </button>`).join("")}
         </div>
       </div>` : ""}
-      <p class="interests st" style="--i:6"><strong>En dehors du travail</strong>${A.interests.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</p>
+      <p class="interests st" style="--i:9"><strong>En dehors du travail</strong>${A.interests.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</p>
     </section>`;
   }
 
@@ -298,37 +327,74 @@
     if (f === state.filter && f !== "all") f = "all";   // recliquer sur une catégorie active = tout réafficher
     if (f === state.filter) return;
     state.filter = f;
-    renderGrid(animate);
+    if (!animate || !vt("filter", () => renderGrid(false))) renderGrid(animate);
     const bar = $(".filterbar");
     if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
   }
 
   const drawer = $("#drawer");
+  // Carte visible à l'écran pour ce projet : c'est elle qui s'agrandit en fiche (et la fiche y retourne)
+  function sourceCard(id) {
+    return $$(`.view:not([hidden]) [data-project="${CSS.escape(id)}"]`).find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width && r.bottom > 0 && r.top < innerHeight;
+    });
+  }
+
   function openProject(id) {
     const p = projectsById[id];
     if (!p) return;
     if (!currentList().includes(p)) setFilter("all", false);
+    const stepping = state.open && state.open !== id;
+    const list = currentList();
+    const dir = stepping ? Math.sign(list.indexOf(p) - list.findIndex((x) => x.id === state.open)) : 0;
     if (!state.open) state.lastFocus = document.activeElement;
     state.open = id;
-    const list = currentList();
+    const body = $("#drawer-body");
     $("#drawer-pos").textContent = `${catById[p.cat].label} · ${list.indexOf(p) + 1} / ${list.length}`;
-    $("#drawer-body").innerHTML = drawerContent(p);
-    $("#drawer-body").scrollTop = 0;
+    drawer.style.setProperty("--c", `var(--c-${p.cat})`);
+    body.innerHTML = drawerContent(p);
+    body.scrollTop = 0;
     document.title = `${p.title} · ${P.name}`;
-    if (drawer.hidden) {
+    // Précédent / Suivant : le contenu glisse dans le sens du déplacement (la classe reste jusqu'à la
+    // prochaine ouverture : la retirer à la fermeture relancerait l'animation d'entrée du contenu)
+    body.style.setProperty("--dir", dir || 1);
+    body.classList.toggle("is-stepping", !!stepping && !reduce);
+    if (!drawer.hidden) return;
+    const reveal = () => {
+      drawer.hidden = false;
+      document.body.classList.add("locked");
+      drawer.classList.add("open");
+    };
+    const src = sourceCard(id);
+    if (src && canVT) {
+      src.style.viewTransitionName = "proj";
+      const t = vt("proj", () => { src.style.viewTransitionName = ""; reveal(); });
+      if (!t) { src.style.viewTransitionName = ""; reveal(); }
+    } else {
       drawer.hidden = false;
       document.body.classList.add("locked");
       requestAnimationFrame(() => requestAnimationFrame(() => drawer.classList.add("open")));
-      setTimeout(() => $(".drawer-bar .icon-btn").focus({ preventScroll: true }), 60);
     }
+    setTimeout(() => $(".drawer-bar .icon-btn").focus({ preventScroll: true }), 60);
   }
 
   function closeProject() {
     if (!state.open) return;
+    const src = sourceCard(state.open);
     state.open = null;
-    drawer.classList.remove("open");
-    document.body.classList.remove("locked");
-    setTimeout(() => { if (!state.open) drawer.hidden = true; }, reduce ? 0 : 450);
+    const hide = () => {
+      drawer.classList.remove("open");
+      drawer.hidden = true;
+      document.body.classList.remove("locked");
+    };
+    const t = src && vt("proj", () => { hide(); src.style.viewTransitionName = "proj"; });
+    if (t) t.finished.catch(() => {}).finally(() => (src.style.viewTransitionName = ""));
+    else {
+      drawer.classList.remove("open");
+      document.body.classList.remove("locked");
+      setTimeout(() => { if (!state.open) drawer.hidden = true; }, reduce ? 0 : 450);
+    }
     state.lastFocus?.focus?.({ preventScroll: true });
   }
 
@@ -384,6 +450,8 @@
     const token = ++state.navToken;
     const prev = state.view && $(`.view[data-view="${state.view}"]`);
     const next = $(`.view[data-view="${view}"]`);
+    const order = (id) => VIEWS.findIndex((v) => v.id === id);
+    const back = state.view !== null && order(view) < order(state.view);
     state.view = view;
 
     $$("#nav button").forEach((b) => (b.dataset.nav === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
@@ -402,8 +470,8 @@
       if (view === "projets") requestAnimationFrame(() => movePill($(".tabs")));
       if (view === "presentation") countUp();
     };
-    if (prev && animate && !reduce) { prev.classList.add("is-leaving"); setTimeout(enter, 140); }
-    else enter();
+    if (!prev || !animate || reduce) enter();
+    else if (!vt("nav", enter, back)) { prev.classList.add("is-leaving"); setTimeout(enter, 140); }
   }
 
   function route() {
@@ -445,16 +513,78 @@
     }, 2800);
   }
 
-  // Halo lumineux qui suit le curseur sur les cartes
+  // Halo lumineux qui suit le curseur sur les cartes ; les cartes projet s'inclinent légèrement vers lui
   function spotlight() {
     if (!matchMedia("(hover: hover)").matches) return;
     document.addEventListener("pointermove", (e) => {
-      const c = e.target.closest?.(".pcard,.feature,.skill,.cert,.mini,.avail");
+      const c = e.target.closest?.(".pcard,.feature,.skill,.cert,.mini,.avail,.stat");
       if (!c) return;
       const r = c.getBoundingClientRect();
-      c.style.setProperty("--mx", `${e.clientX - r.left}px`);
-      c.style.setProperty("--my", `${e.clientY - r.top}px`);
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      c.style.setProperty("--mx", `${x}px`);
+      c.style.setProperty("--my", `${y}px`);
+      if (!reduce && c.matches(".pcard,.mini")) {
+        c.style.setProperty("--ry", `${((x / r.width) - 0.5) * 5}deg`);
+        c.style.setProperty("--rx", `${(0.5 - (y / r.height)) * 5}deg`);
+      }
     }, { passive: true });
+  }
+
+  /* Fond de page : un champ de points parcouru par une onde lente, qui se soulève sous le curseur.
+     Dessiné seulement quand il est à l'écran et que l'onglet est visible ; figé si l'utilisateur
+     limite les animations. */
+  function dotField() {
+    const host = $("#app");
+    const cv = document.createElement("canvas");
+    cv.className = "field";
+    cv.setAttribute("aria-hidden", "true");
+    host.prepend(cv);
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    const GAP = 26, REACH = 170;
+    let w = 0, h = 0, mx = -1e4, my = -1e4, raf = 0, last = 0, onScreen = true, box = null;
+    function draw(t) {
+      ctx.clearRect(0, 0, w, h);
+      for (let y = GAP / 2; y < h; y += GAP) {
+        for (let x = GAP / 2; x < w; x += GAP) {
+          const wave = Math.sin(x * 0.011 + y * 0.019 + t * 0.0008) * 0.5 + 0.5;
+          const dx = x - mx, dy = y - my, d = Math.hypot(dx, dy);
+          const k = d < REACH ? (1 - d / REACH) ** 2 : 0;
+          const px = k ? x + (dx / (d || 1)) * k * 9 : x, py = k ? y + (dy / (d || 1)) * k * 9 : y;
+          ctx.fillStyle = `rgba(30,58,138,${(0.07 + wave * 0.13 + k * 0.55).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 0.9 + wave * 0.55 + k * 2.4, 0, 6.2832);
+          ctx.fill();
+        }
+      }
+    }
+    const size = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      w = host.clientWidth; h = Math.min(680, Math.round(innerHeight * 0.85));
+      cv.width = w * dpr; cv.height = h * dpr;
+      cv.style.height = h + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      box = null;
+      draw(performance.now());
+    };
+    const loop = (t) => {
+      raf = 0;
+      if (!onScreen || document.hidden) return;
+      if (t - last > 30) { last = t; draw(t); }
+      raf = requestAnimationFrame(loop);
+    };
+    const wake = () => { if (!raf && !reduce && onScreen && !document.hidden) raf = requestAnimationFrame(loop); };
+    addEventListener("pointermove", (e) => {
+      box ||= cv.getBoundingClientRect();
+      mx = e.clientX - box.left; my = e.clientY - box.top;
+    }, { passive: true });
+    addEventListener("scroll", () => (box = null), { passive: true });
+    document.documentElement.addEventListener("pointerleave", () => { mx = my = -1e4; });
+    document.addEventListener("visibilitychange", wake);
+    new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; wake(); }).observe(cv);
+    new ResizeObserver(size).observe(host);
+    size();
+    wake();
   }
 
   /* ---------------- Mesure d'audience (sans cookie, totaux anonymes sur status.selim.ovh) ----------------
@@ -649,6 +779,7 @@
     if (state.view === "presentation") countUp();
     startRotator();
     spotlight();
+    dotField();
     loadStatus();
     requestAnimationFrame(moveAllPills);
   }

@@ -12,7 +12,7 @@ js/app.js           Rendering and navigation (no need to touch it to edit conten
 assets/photo.jpg    Profile photo
 assets/cv.pdf       CV
 assets/projects/    Optional project images (16:9)
-assets/fonts/       Self-hosted Inter font
+assets/fonts/       Self-hosted fonts: Inter (text) and Bricolage Grotesque (titles and figures)
 projets/<id>/       Standalone pages opened full screen from a project panel (3D architecture view)
 vercel.json         Vercel config (clean URLs, rewrites for the private preview below)
 api/joskoo-preview.js   Private client preview (see "Private previews")
@@ -97,3 +97,12 @@ npx wrangler dev --test-scheduled          # then: curl "http://localhost:8787/_
 cd workers/ask && npm install
 npx wrangler dev --var MOCK_AI:1           # MOCK_AI=1: fake answers, no Workers AI calls
 ```
+
+## Animations
+
+No library and no build step: everything uses the web platform, and each effect has a fallback.
+
+- **View Transitions API** (`vt()` in `js/app.js`, rules at the end of `css/styles.css`): section changes, project cards moving when a filter changes, and a card growing into its project panel. Browsers without it get the simpler class-based animations.
+- **Scroll-driven animations** (CSS only, inside `@supports`): project cards reveal as they enter the screen, and a progress line under the filter bar.
+- **Dot field** behind the page (`dotField()`): a canvas drawn only while visible.
+- `prefers-reduced-motion` turns all of it off.
