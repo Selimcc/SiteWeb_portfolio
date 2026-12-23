@@ -177,7 +177,8 @@ a:hover .link .ico,.link:hover .ico,.pcard:hover .pc-more .ico{transform:transla
 .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 /* États : en cours (couleur par défaut), en ligne, terminé */
 .badge.on{background:#EAF6EE;color:#15803D}
-.badge.end{background:var(--chip);color:#475569}
+.badge.end{background:#E2F3F8;color:#0C6B85}
+.badge.end::before{width:4px;height:8px;margin:-3px 2px 0 2px;border:solid currentColor;border-width:0 1.8px 1.8px 0;border-radius:0;background:none;transform:rotate(45deg)}  /* une coche : le projet est abouti */
 /* Badge en direct (projets surveillés sur status.selim.ovh) */
 .badge.live.up{background:#EAF6EE;color:#15803D}
 .badge.live.up::before{animation:live 2.2s ease-out infinite}
