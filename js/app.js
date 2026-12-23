@@ -22,7 +22,9 @@
   ];
   const ALIASES = { "": "presentation", accueil: "presentation", moi: "presentation" };
   const catOrder = Object.fromEntries(S.categories.map((c, i) => [c.id, i]));
-  const PROJECTS = S.projects.filter((p) => !p.hidden).sort((a, b) => catOrder[a.cat] - catOrder[b.cat]);
+  // Ordre d'affichage : par catégorie, et dans chaque catégorie les projets illustrés (champ `image`) d'abord
+  const PROJECTS = S.projects.filter((p) => !p.hidden)
+    .sort((a, b) => catOrder[a.cat] - catOrder[b.cat] || !!b.image - !!a.image);
   const projectsById = Object.fromEntries(PROJECTS.map((p) => [p.id, p]));
   const catById = Object.fromEntries(S.categories.map((c) => [c.id, c]));
   const inCat = (id) => PROJECTS.filter((p) => p.cat === id);
@@ -81,16 +83,31 @@
       ? `<span class="badge live ${st}"${attrs}>${LIVE_LABEL[st]}</span>`
       : `<span class="badge${isDone(status) ? " done" : ""}"${attrs}>${esc(status)}</span>`;
   };
-  const tags = (list, max) => `<div class="tags">${list.slice(0, max ?? list.length).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>`;
+  const tags = (list, max, el = "div") => `<${el} class="tags">${list.slice(0, max ?? list.length).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</${el}>`;
 
-  const projectCard = (p, i) => `
-    <button class="pcard st" style="--i:${i};--vt:p-${esc(p.id)};--c:var(--c-${p.cat})" data-project="${esc(p.id)}">
-      ${p.image ? `<div class="thumb"><img src="${esc(p.image)}" alt="" loading="lazy" decoding="async"></div>` : ""}
-      <div class="pc-top"><span>${esc(p.where)}</span>${badge(p.status, p.live)}</div>
-      <h3>${esc(p.title)}<span class="pc-go">${icon("arrow", 16)}</span></h3>
-      <p>${rich(p.tagline)}</p>
-      ${tags(p.stack, 3)}
+  // `span` : largeur de la carte dans la vitrine des projets illustrés (grille de 6 colonnes)
+  const projectCard = (p, i, span) => `
+    <button class="pcard st${p.image ? " has-img" : ""}" style="--i:${i};--vt:p-${esc(p.id)};--c:var(--c-${p.cat})${span ? `;--span:${span}` : ""}" data-project="${esc(p.id)}">
+      <span class="pc-in">
+        ${p.image ? `<span class="thumb"><img src="${esc(p.image)}" alt="" width="1600" height="900" loading="lazy" decoding="async"></span>` : ""}
+        <span class="pc-body">
+          <span class="pc-top"><span>${esc(p.where)}</span>${badge(p.status, p.live)}</span>
+          <strong class="pc-title">${esc(p.title)}<span class="pc-go">${icon("arrow", 16)}</span></strong>
+          <span class="pc-txt">${rich(p.tagline)}</span>
+          ${tags(p.stack, 3, "span")}
+        </span>
+      </span>
     </button>`;
+
+  // Vitrine : 3 cartes par rangée, la fin de liste passe à 2 par rangée pour ne jamais laisser de trou ;
+  // un projet seul prend toute la largeur. (Sur écran étroit, le CSS reprend la main.)
+  const showcaseSpans = (n) => {
+    if (n === 1) return [6];
+    const spans = Array(n).fill(2);
+    if (n % 3 === 1) spans.fill(3, n - 4);
+    else if (n % 3 === 2) spans.fill(3, n - 2);
+    return spans;
+  };
 
   /* ---------------- Colonne profil ---------------- */
   function renderSide() {
@@ -281,6 +298,7 @@
       </div>
       <div class="d-sec"><h4>Contexte</h4><p>${rich(p.context)}</p></div>
       <div class="d-sec"><h4>Ce que j'ai fait</h4><ul>${p.did.map((d) => `<li>${rich(d)}</li>`).join("")}</ul></div>
+      ${p.figure ? `<figure class="d-fig"><a href="${esc(p.figure)}" target="_blank" rel="noopener" title="Ouvrir la figure en grand"><img src="${esc(p.figure)}" alt="${esc(p.figureNote || "")}" loading="lazy" decoding="async"></a>${p.figureNote ? `<figcaption>${esc(p.figureNote)}</figcaption>` : ""}</figure>` : ""}
       <div class="d-sec"><h4>Ce que j'en retiens</h4><p class="learned">${rich(p.learned)}</p></div>
       <div class="d-sec"><h4>Outils</h4>${tags(p.stack)}</div>
       ${links ? `<div class="d-links">${links}</div>` : ""}`;
@@ -306,10 +324,13 @@
     $("#pgroups").innerHTML = cats.map((c) => {
       const list = inCat(c.id);
       if (!list.length) return "";
+      const shown = list.filter((p) => p.image), rest = list.filter((p) => !p.image);
+      const spans = showcaseSpans(shown.length);
       return `
       <section class="pgroup" style="--c:var(--c-${c.id})">
         <div class="pg-head"><h3><span class="cdot"></span>${esc(c.label)}<span class="count">${list.length}</span></h3><p>${esc(c.desc)}</p></div>
-        <div class="pgrid">${list.map((p) => projectCard(p, Math.min(n++, 9))).join("")}</div>
+        ${shown.length ? `<div class="pgrid show">${shown.map((p, i) => projectCard(p, Math.min(n++, 9), spans[i])).join("")}</div>` : ""}
+        ${rest.length ? `<div class="pgrid">${rest.map((p) => projectCard(p, Math.min(n++, 9))).join("")}</div>` : ""}
       </section>`;
     }).join("");
     $("#fb-hint").textContent = state.filter === "all"
@@ -388,7 +409,7 @@
       drawer.hidden = true;
       document.body.classList.remove("locked");
     };
-    const t = src && vt("proj", () => { hide(); src.style.viewTransitionName = "proj"; });
+    const t = src && vt("proj", () => { hide(); src.style.viewTransitionName = "proj"; }, true);   // true : sens « fermeture » pour le CSS
     if (t) t.finished.catch(() => {}).finally(() => (src.style.viewTransitionName = ""));
     else {
       drawer.classList.remove("open");

@@ -30,6 +30,7 @@
   --ease:cubic-bezier(.2,.8,.2,1);
   --out:cubic-bezier(.16,1,.3,1);
   --dir:1;   /* sens des transitions entre rubriques : 1 vers l'avant, -1 vers l'arrière */
+  --veil-blur:3px;   /* flou de la page derrière une fiche ouverte */
   --shadow-sm:0 1px 2px rgba(15,23,42,.05);
   --shadow:0 1px 2px rgba(15,23,42,.04),0 6px 20px rgba(15,23,42,.06);
   --shadow-lg:0 10px 40px rgba(15,23,42,.14);
@@ -159,13 +160,18 @@ a:hover .link .ico,.link:hover .ico,.pcard:hover .pc-more .ico{transform:transla
 
 .pgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));margin-top:24px}
 @media (min-width:1280px){.pgrid{grid-template-columns:repeat(3,1fr)}}
-.pcard{display:flex;flex-direction:column;gap:10px;padding:22px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-sm);transition:border-color .2s,box-shadow .3s,transform .35s var(--out)}
+.pcard{display:block;width:100%;container:card/inline-size;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-sm);transition:border-color .2s,box-shadow .3s,transform .35s var(--out)}
 .pcard:hover{border-color:color-mix(in srgb,var(--c,var(--accent)) 35%,var(--line));box-shadow:0 2px 4px rgba(15,23,42,.04),0 18px 40px -12px rgba(15,23,42,.18);transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-4px)}
 /* Trait de la couleur de la catégorie, qui se tire au survol */
 .pcard::before{content:"";position:absolute;left:22px;right:22px;top:0;height:2px;border-radius:0 0 2px 2px;background:var(--c,var(--accent));transform:scaleX(0);transform-origin:left;transition:transform .45s var(--out);z-index:2}
 .pcard:hover::before,.pcard:focus-visible::before{transform:scaleX(1)}
-.thumb{margin:-22px -22px 4px;aspect-ratio:16/9;overflow:hidden;border-bottom:1px solid var(--line);border-radius:var(--r) var(--r) 0 0}
+.pc-in{display:flex;flex-direction:column;height:100%}
+.pc-body{display:flex;flex-direction:column;gap:10px;flex:1;padding:22px}
+.thumb{display:block;aspect-ratio:16/9;overflow:hidden;background:var(--chip)}
 .thumb img{width:100%;height:100%;object-fit:cover}
+.pcard .thumb{flex:none;border-bottom:1px solid var(--line)}
+.pcard .thumb img{transition:transform .7s var(--out)}
+.pcard:hover .thumb img{transform:scale(1.035)}
 .pc-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--muted)}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:550;white-space:nowrap;background:var(--tint);color:var(--accent)}
 .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
@@ -175,10 +181,10 @@ a:hover .link .ico,.link:hover .ico,.pcard:hover .pc-more .ico{transform:transla
 .badge.live.up::before{animation:live 2.2s ease-out infinite}
 .badge.live.down{background:#FDECEF;color:#BE123C}
 @keyframes live{0%{box-shadow:0 0 0 0 rgba(21,128,61,.5)}70%,100%{box-shadow:0 0 0 6px rgba(21,128,61,0)}}
-.pcard h3{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;font-family:var(--display);font-size:19px;font-weight:650;letter-spacing:-.02em;color:var(--ink);line-height:1.25}
+.pc-title{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;font-family:var(--display);font-size:19px;font-weight:650;letter-spacing:-.02em;color:var(--ink);line-height:1.25}
 .pc-go{color:#A0A9B8;margin-top:2px;transition:color .2s,transform .25s var(--ease)}
 .pcard:hover .pc-go{color:var(--c,var(--accent));transform:translateX(3px)}
-.pcard p{font-size:14.5px;flex:1}
+.pc-txt{font-size:14.5px;flex:1}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{font-size:12px;padding:3px 8px;border-radius:6px;background:#F6F7F9;border:1px solid var(--line-2);color:var(--muted)}
 .pc-more{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:550;color:var(--accent);margin-top:2px}
@@ -221,7 +227,7 @@ a.crow:hover{background:#FAFBFC}
 
 /* ============ Panneau projet ============ */
 .drawer{position:fixed;inset:0;z-index:100}
-.drawer-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.38);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .35s ease}
+.drawer-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.38);-webkit-backdrop-filter:blur(var(--veil-blur));backdrop-filter:blur(var(--veil-blur));opacity:0;transition:opacity .45s ease}
 .drawer-panel{position:absolute;top:10px;right:10px;bottom:10px;width:min(640px,calc(100% - 20px));background:var(--bg);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;transform:translateX(calc(100% + 24px));transition:transform .5s var(--out)}
 .drawer.open .drawer-backdrop{opacity:1}
 .drawer.open .drawer-panel{transform:none}
@@ -230,6 +236,11 @@ a.crow:hover{background:#FAFBFC}
 .drawer-pos::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,var(--accent))}
 .drawer-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:28px 32px 32px;display:grid;align-content:start;grid-auto-rows:max-content;gap:24px} /* max-content : l'image d'un projet garde toute sa hauteur quand la fiche dépasse l'écran */
 .drawer-body .thumb{margin:0;border:1px solid var(--line);border-radius:var(--r)}
+.d-fig{margin:0}
+.d-fig a{display:block;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:#fff;transition:border-color .2s,box-shadow .25s}
+.d-fig a:hover{border-color:#C7D0E2;box-shadow:var(--shadow)}
+.d-fig img{width:100%;height:auto}
+.d-fig figcaption{margin-top:8px;font-size:13px;color:var(--muted)}
 .d-head .pc-top{justify-content:flex-start;gap:12px}
 .d-head h2{font-family:var(--display);font-size:2rem;line-height:1.1;font-weight:700;letter-spacing:-.035em;color:var(--ink);margin-top:10px;text-wrap:balance}
 .d-head p{font-size:16px;margin-top:8px}
@@ -252,7 +263,7 @@ a.crow:hover{background:#FAFBFC}
   .stat{padding:12px 18px}
   .card{padding:18px 20px}
   .approach li{padding:8px 0}
-  .pcard{padding:18px;gap:8px}
+  .pc-body{padding:18px;gap:8px}
   .pgrid{margin-top:18px}
   .tl li{padding-bottom:12px}
   .tl p{margin-top:2px}
@@ -395,6 +406,33 @@ a.crow:hover{background:#FAFBFC}
 .pg-head p{font-size:14px;color:var(--muted)}
 .pgroup .pgrid{margin-top:0}
 
+/* Vitrine : les projets illustrés ouvrent chaque catégorie, sur une grille de 6 colonnes.
+   Large : la largeur de chaque carte vient de --span (app.js). Moyen : 2 par rangée, la première seule
+   sur sa rangée quand le nombre est impair. Étroit : une colonne. */
+#pgroups{container:pg/inline-size}
+.pgrid.show{grid-template-columns:repeat(6,minmax(0,1fr))}
+.pgrid.show+.pgrid{margin-top:16px}
+.pgrid.show>.pcard{grid-column:span 6}
+@container pg (min-width:560px) and (max-width:899.98px){
+  .pgrid.show>.pcard{grid-column:span 3}
+  .pgrid.show>.pcard:first-child:nth-last-child(odd){grid-column:span 6}
+}
+@container pg (min-width:900px){
+  .pgrid.show>.pcard{grid-column:span var(--span,2)}
+}
+/* Une carte large gagne en taille de texte ; très large, l'image passe à gauche */
+@container card (min-width:440px){
+  .pc-body{padding:24px 26px 26px}
+  .pc-title{font-size:23px}
+  .pc-txt{font-size:15.5px}
+}
+@container card (min-width:700px){
+  .pc-in{flex-direction:row}
+  .pcard .thumb{flex:0 0 56%;border-bottom:0;border-right:1px solid var(--line)}
+  .pc-body{justify-content:center;padding:28px 34px}
+  .pc-txt{flex:none}
+}
+
 /* Parcours : colonne droite formation + engagements */
 .path-side{display:grid;gap:16px;align-content:start}
 
@@ -499,6 +537,13 @@ html.vt::view-transition-old(root){display:none}
 html.vt::view-transition-new(root){animation:none}
 html.vt .side{view-transition-name:side}
 html.vt .ask-fab{view-transition-name:fab}
+/* Ordre d'empilement des groupes. Sans lui, un élément qui n'existe que dans le nouvel état (le voile
+   d'une fiche, une carte qui apparaît) passe au-dessus de tout, donc devant la fiche ou la barre collante. */
+::view-transition-group(fbar){z-index:3}
+::view-transition-group(side){z-index:4}
+::view-transition-group(fab){z-index:5}
+::view-transition-group(veil){z-index:6}
+::view-transition-group(proj){z-index:7}
 ::view-transition-old(side),::view-transition-old(fab),::view-transition-old(fbar){display:none}
 ::view-transition-new(side),::view-transition-new(fab),::view-transition-new(fbar){animation:none}
 
@@ -524,11 +569,25 @@ html.vt-filter::view-transition-group(*){animation-duration:.5s;animation-timing
 
 /* Ouverture d'un projet : la carte s'agrandit jusqu'à devenir la fiche (et inversement) */
 html.vt-proj .drawer.open .drawer-panel{view-transition-name:proj}
-html.vt-proj .drawer-backdrop{view-transition-name:veil}
+html.vt-proj .drawer>.drawer-backdrop{view-transition-name:veil}
 ::view-transition-group(proj){animation-duration:.55s;animation-timing-function:cubic-bezier(.22,.9,.24,1);overflow:clip;border-radius:20px;background:var(--bg);box-shadow:var(--shadow-lg)}
-::view-transition-old(proj),::view-transition-new(proj){width:100%;height:100%;object-fit:cover;object-position:left top}
-::view-transition-old(proj){animation:vt-fade-out .28s ease both}
-::view-transition-new(proj){animation:vt-fade-in .3s ease both}
+/* Carte et fiche gardent leur taille réelle, calées en haut à gauche : le cadre qui grandit les découvre,
+   rien n'est étiré (un contenu étiré paraît flou pendant le mouvement) */
+::view-transition-old(proj),::view-transition-new(proj){inline-size:auto;block-size:auto;max-inline-size:none}
+/* Ouverture : la carte s'efface vite, la fiche apparaît dans le cadre qui grandit */
+::view-transition-old(proj){animation:vt-fade-out .14s ease both}
+::view-transition-new(proj){animation:vt-fade-in .34s ease .07s both}
+/* Fermeture : la fiche s'efface pendant que le cadre rétrécit, la carte revient à la fin */
+html.vt-back::view-transition-old(proj){animation:vt-fade-out .24s ease both}
+html.vt-back::view-transition-new(proj){animation:vt-fade-in .3s ease .16s both}
+/* Voile derrière la fiche : la teinte et le flou montent progressivement, au rythme du cadre
+   (le flou est porté par le groupe ; sans cette animation il serait à pleine force dès la première image) */
+::view-transition-group(veil){animation:veil-in .6s cubic-bezier(.5,0,.5,1) both}
+::view-transition-new(veil){animation:vt-fade-in .55s ease both}
+html.vt-back::view-transition-group(veil){animation:veil-out .4s ease both}
+::view-transition-old(veil){animation:vt-fade-out .4s ease both}
+@keyframes veil-in{from{-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}to{-webkit-backdrop-filter:blur(var(--veil-blur));backdrop-filter:blur(var(--veil-blur))}}
+@keyframes veil-out{from{-webkit-backdrop-filter:blur(var(--veil-blur));backdrop-filter:blur(var(--veil-blur))}to{-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}}
 @keyframes vt-fade-out{to{opacity:0}}
 @keyframes vt-fade-in{from{opacity:0}}
 

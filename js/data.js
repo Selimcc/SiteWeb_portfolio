@@ -4,7 +4,10 @@
    - `cat` doit correspondre à un id de `categories`.
    - `hidden: true` masque un projet sans le supprimer.
    - Au-delà de 6 projets, une catégorie est paginée automatiquement.
-   - `image` (optionnel) : "assets/projects/mon-projet.jpg", format 16:9.
+   - `image` (optionnel) : "assets/projects/mon-projet.webp", format 16:9 (1600 × 900). Un projet illustré
+     passe en tête de sa catégorie, dans la vitrine.
+   - `figure` (optionnel) : une figure montrée seulement dans la fiche (graphique, schéma), avec sa légende
+     dans `figureNote`.
    - `links` (optionnel) : { github: "https://…", demo: "https://…" }.
      `architecture: "projets/<id>/architecture.html"` ajoute un bouton qui ouvre cette page en plein écran.
    - Dans les textes, *mot* s'affiche dans la couleur d'accent.
@@ -119,6 +122,8 @@ window.SITE = {
       id: "diabete", cat: "travail", status: "Terminé",
       title: "Prédiction du diabète",
       where: "Projet PBL · CESI",
+      figure: "assets/projects/diabete-donnees.webp",
+      figureNote: "Figures du notebook de prétraitement : matrice de corrélation des variables, IMC selon la présence de diabète et proportion de diabète selon l'hypertension.",
       tagline: "Prédire le diabète à partir des 253 680 réponses de l'enquête BRFSS du CDC, avec des réseaux de neurones explicables.",
       context: "C'est un projet d'apprentissage par problème : construire un modèle de classification fiable sur des données de santé déséquilibrées, et pouvoir expliquer ses décisions.",
       did: [
@@ -299,6 +304,7 @@ window.SITE = {
       id: "pricer", live: "pricer", cat: "apprentissage", status: "En ligne", year: "2026",
       title: "Pricer",
       where: "Projet personnel · en test privé",
+      image: "assets/projects/pricer.webp",
       tagline: "Scanner un produit, voir où il est le moins cher autour de soi et choisir son magasin.",
       context: "Le projet est né d'un problème du quotidien : impossible de savoir simplement où ses courses coûtent le moins cher.",
       did: [
@@ -316,6 +322,7 @@ window.SITE = {
       id: "shred", live: "shred", cat: "apprentissage", status: "En ligne", year: "2026",
       title: "Shred",
       where: "Projet personnel · PWA",
+      image: "assets/projects/shred.webp",
       tagline: "Une application installable pour suivre ses séances et ses repas, avec des rappels et un coach IA.",
       context: "Je voulais un outil qui m'aide à rester régulier à la salle et en cuisine, et qui respecte la vie privée.",
       did: [
@@ -433,6 +440,7 @@ window.SITE = {
       id: "neonpad", live: "neonpad", cat: "fun", status: "En ligne", year: "2026",
       title: "NeonPad",
       where: "Projet personnel",
+      image: "assets/projects/neonpad.webp",
       tagline: "Une manette PS5, Xbox ou Switch devient une boîte à rythmes néon, directement dans le navigateur.",
       context: "L'idée m'est venue d'une vidéo de beats joués à la manette. Je l'ai construite pour moi, puis je l'ai partagée avec mes amis.",
       did: [
@@ -448,6 +456,7 @@ window.SITE = {
       id: "marrow", cat: "fun", status: "En développement", year: "2026",
       title: "MARROW",
       where: "Jeu vidéo · titre provisoire",
+      image: "assets/projects/marrow.webp",
       tagline: "Un FPS parkour nerveux, où l'on traverse le corps d'un saint géant.",
       context: "C'est mon jeu solo, avec une vraie histoire, en vue d'une sortie sur Steam.",
       did: [

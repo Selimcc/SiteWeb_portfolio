@@ -29,7 +29,8 @@ Everything lives in `js/data.js`:
 - **Hide a project** without deleting it: `hidden: true`.
 - **Links**: `links: { github: "https://…", demo: "https://…" }`.
 - **Full-screen view**: `links: { architecture: "projets/<id>/architecture.html" }` adds a *Voir l'architecture* button. The page is loaded in a full-screen iframe only when the button is clicked, with `?overlay` added to its address; it closes on Escape or when the page sends `postMessage({ type: "architecture:close" })`.
-- **Image**: `image: "assets/projects/name.jpg"`.
+- **Cover image**: `image: "assets/projects/name.webp"` (16:9, 1600 × 900). Projects with a cover open their category in a showcase row; the others follow as compact cards. The cover is also shown at the top of the project panel.
+- **Figure**: `figure: "assets/projects/name.webp"` with an optional `figureNote` caption shows a chart or diagram inside the project panel only (the card stays compact).
 - **Featured project** on the home view: `person.now`.
 - **Live status**: `live: "<service id>"` makes the project badge follow its real state on status.selim.ovh (`workers/status/src/services.js`).
 - `*text*` is rendered in the accent color.
@@ -102,7 +103,7 @@ npx wrangler dev --var MOCK_AI:1           # MOCK_AI=1: fake answers, no Workers
 
 No library and no build step: everything uses the web platform, and each effect has a fallback.
 
-- **View Transitions API** (`vt()` in `js/app.js`, rules at the end of `css/styles.css`): section changes, project cards moving when a filter changes, and a card growing into its project panel. Browsers without it get the simpler class-based animations.
+- **View Transitions API** (`vt()` in `js/app.js`, rules at the end of `css/styles.css`): section changes, project cards moving when a filter changes, and a card growing into its project panel. Browsers without it get the simpler class-based animations. Each animated layer has an explicit `z-index` on its `::view-transition-group`: without it, an element that only exists in the new state (the veil behind a panel) is painted above everything else.
 - **Scroll-driven animations** (CSS only, inside `@supports`): project cards reveal as they enter the screen, and a progress line under the filter bar.
 - **Dot field** behind the page (`dotField()`): a canvas drawn only while visible.
 - `prefers-reduced-motion` turns all of it off.
