@@ -28,7 +28,9 @@
   const projectsById = Object.fromEntries(PROJECTS.map((p) => [p.id, p]));
   const catById = Object.fromEntries(S.categories.map((c) => [c.id, c]));
   const inCat = (id) => PROJECTS.filter((p) => p.cat === id);
-  const isDone = (status) => /termin|publi|jouable|livr|en ligne/i.test(status);
+  // Trois états de projet (champ `status` de data.js), chacun avec sa couleur. Un libellé inconnu se range dans « En cours ».
+  const STATUS_CLASS = { "en ligne": "on", "en cours": "wip", "terminé": "end" };
+  const statusClass = (status) => STATUS_CLASS[String(status).trim().toLowerCase()] || "wip";
   const initials = P.name.split(" ").map((w) => w[0]).join("");
 
   const state = { view: null, filter: "all", open: null, navToken: 0, lastFocus: null };
@@ -82,7 +84,7 @@
     const attrs = live ? ` data-live="${esc(live)}"${st ? ' title="Vérifié toutes les 10 minutes"' : ""}` : "";
     return st
       ? `<span class="badge live ${st}"${attrs}>${LIVE_LABEL[st]}</span>`
-      : `<span class="badge${isDone(status) ? " done" : ""}"${attrs}>${esc(status)}</span>`;
+      : `<span class="badge ${statusClass(status)}"${attrs}>${esc(status)}</span>`;
   };
   const tags = (list, max, el = "div") => `<${el} class="tags">${list.slice(0, max ?? list.length).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</${el}>`;
 

@@ -27,6 +27,7 @@ Everything lives in `js/data.js`:
 
 - **Add a project**: copy a block in `projects`, give it a unique `id` and a `cat` (`travail`, `apprentissage` or `fun`). Counters and tabs update automatically.
 - **Hide a project** without deleting it: `hidden: true`.
+- **Status**: `status` takes one of three values, each with its own badge color: `En ligne` (deployed and usable today), `En cours` (still being built) or `Terminé`. Put any nuance (concept, private beta…) in `where`.
 - **Links**: `links: { github: "https://…", demo: "https://…" }`.
 - **Full-screen view**: `links: { architecture: "projets/<id>/architecture.html" }` adds a *Voir l'architecture* button. The page is loaded in a full-screen iframe only when the button is clicked, with `?overlay` added to its address; it closes on Escape or when the page sends `postMessage({ type: "architecture:close" })`.
 - **Cover image**: `image: "assets/projects/name.webp"` (16:9, 1600 × 900). Projects with a cover open their category in a showcase row; the others follow as compact cards. The cover is also shown at the top of the project panel.

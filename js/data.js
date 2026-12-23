@@ -3,6 +3,8 @@
    - Ajouter un projet : copie un bloc dans `projects` et change les valeurs.
    - `cat` doit correspondre à un id de `categories`.
    - `hidden: true` masque un projet sans le supprimer.
+   - `status` : un des trois états, "En ligne" (déployé, utilisable aujourd'hui), "En cours" (j'y travaille
+     encore) ou "Terminé". Chaque état a sa couleur ; la nuance (concept, test privé…) se met dans `where`.
    - Au-delà de 6 projets, une catégorie est paginée automatiquement.
    - `image` (optionnel) : "assets/projects/mon-projet.webp", format 16:9 (1600 × 900). Un projet illustré
      passe en tête de sa catégorie, dans la vitrine.
@@ -198,7 +200,7 @@ window.SITE = {
       links: {}
     },
     {
-      id: "pneumonie", cat: "travail", status: "Étude",
+      id: "pneumonie", cat: "travail", status: "Terminé",
       title: "Détection de pneumonie",
       where: "Projet scientifique (ADS) · CESI",
       tagline: "Étudier comment le deep learning peut aider à repérer une pneumonie sur des radiographies pulmonaires.",
@@ -255,7 +257,7 @@ window.SITE = {
       links: {}
     },
     {
-      id: "erp-agents", cat: "travail", status: "Étude de cas", hidden: true,
+      id: "erp-agents", cat: "travail", status: "Terminé", hidden: true,
       title: "Agents IA pour un module ERP",
       where: "Prosit · CESI",
       tagline: "Un module ERP capable de détecter des anomalies sur les commandes, d'anticiper les retards et de recommander des actions.",
@@ -266,7 +268,7 @@ window.SITE = {
       links: {}
     },
     {
-      id: "cats-dogs", cat: "travail", status: "Workshop", hidden: true,
+      id: "cats-dogs", cat: "travail", status: "Terminé", hidden: true,
       title: "Chats et chiens par transfer learning",
       where: "Workshop · CESI",
       tagline: "Classifier des images à partir du modèle pré-entraîné InceptionV3.",
@@ -277,7 +279,7 @@ window.SITE = {
       links: {}
     },
     {
-      id: "captioning-workshop", cat: "travail", status: "Workshop", hidden: true,
+      id: "captioning-workshop", cat: "travail", status: "Terminé", hidden: true,
       title: "Génération de légendes (workshop)",
       where: "Workshop · CESI",
       tagline: "Décrire automatiquement une image avec InceptionV3, un GRU et un mécanisme d'attention de Bahdanau.",
@@ -381,7 +383,7 @@ window.SITE = {
       links: {}
     },
     {
-      id: "trading", cat: "apprentissage", status: "Exploration",
+      id: "trading", cat: "apprentissage", status: "En cours",
       title: "Bot de trading IA",
       where: "Projet personnel",
       tagline: "Explorer le machine learning pour anticiper les tendances des prix des cryptomonnaies.",
@@ -396,7 +398,7 @@ window.SITE = {
       links: {}
     },
     {
-      id: "robot", cat: "apprentissage", status: "En conception", hidden: true,
+      id: "robot", cat: "apprentissage", status: "En cours", hidden: true,
       title: "Mini robot de bureau",
       where: "Projet personnel · IoT",
       tagline: "Un robot de 8 cm avec caméra, petite personnalité et retour autonome à sa base de recharge.",
@@ -420,7 +422,7 @@ window.SITE = {
 
     /* ---------- PASSION ---------- */
     {
-      id: "pipeline-video-ia", cat: "fun", status: "En production", year: "2026",
+      id: "pipeline-video-ia", cat: "fun", status: "En ligne", year: "2026",
       title: "Pipeline vidéo IA autonome",
       where: "Projet personnel · code privé",
       image: "assets/projects/pipeline-video-ia.webp",
@@ -453,7 +455,7 @@ window.SITE = {
       links: { github: "https://github.com/Selimcc/NeonPad", demo: "https://selimcc.github.io/NeonPad/" }
     },
     {
-      id: "marrow", cat: "fun", status: "En développement", year: "2026",
+      id: "marrow", cat: "fun", status: "En cours", year: "2026",
       title: "MARROW",
       where: "Jeu vidéo · titre provisoire",
       image: "assets/projects/marrow.webp",
@@ -469,7 +471,7 @@ window.SITE = {
       links: {}
     },
     {
-      id: "roblox", cat: "fun", status: "Publié", year: "2026",
+      id: "roblox", cat: "fun", status: "En ligne", year: "2026",
       title: "Jeux Roblox",
       where: "Avec des amis",
       tagline: "Mix a Critter, mon premier jeu publié, puis Monster Express, un jeu en coopération développé à deux.",
@@ -484,7 +486,7 @@ window.SITE = {
       links: {}
     },
     {
-      id: "perso-ia", cat: "fun", status: "Expérimentation", year: "2026",
+      id: "perso-ia", cat: "fun", status: "En cours", year: "2026",
       title: "Personnage IA",
       where: "IA générative",
       tagline: "Un personnage inventé, généré en local, qui reste cohérent d'une vidéo à l'autre.",
@@ -495,9 +497,9 @@ window.SITE = {
       links: {}
     },
     {
-      id: "bracelet", cat: "fun", status: "Concept",
+      id: "bracelet", cat: "fun", status: "En cours",
       title: "Bracelet réveil vibrant",
-      where: "Projet DIY",
+      where: "Projet DIY · concept",
       tagline: "Un bracelet autonome qui réveille par vibration, sans réveiller toute la pièce.",
       context: "C'est une idée de maker : un objet simple, utile au quotidien, entièrement conçu à la main.",
       did: [
