@@ -47,6 +47,7 @@
     root.classList.add("vt", `vt-${kind}`);
     root.classList.toggle("vt-back", back);
     const t = document.startViewTransition(update);
+    t.ready.catch(() => {});   // transition remplacée par une plus récente (clics rapprochés) : rien à signaler
     t.finished.catch(() => {}).finally(() => {
       if (token === vtToken) root.classList.remove("vt", "vt-nav", "vt-filter", "vt-proj", "vt-back");
     });
@@ -404,6 +405,7 @@
     if (!state.open) return;
     const src = sourceCard(state.open);
     state.open = null;
+    setViewTitle(state.view);   // l'onglet du navigateur reprend le nom de la rubrique
     const hide = () => {
       drawer.classList.remove("open");
       drawer.hidden = true;
@@ -464,6 +466,10 @@
   }
 
   /* ---------------- Navigation entre vues ---------------- */
+  const setViewTitle = (view) => {
+    document.title = view === "presentation" ? `${P.name} · Ingénieur Data & IA` : `${VIEWS.find((v) => v.id === view).label} · ${P.name}`;
+  };
+
   function show(view, animate) {
     view = ALIASES[view] ?? view;
     if (!VIEWS.some((v) => v.id === view)) view = "presentation";
@@ -478,8 +484,7 @@
     $$("#nav button").forEach((b) => (b.dataset.nav === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
     movePill($("#nav"));
     $(`#nav [data-nav="${view}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduce ? "auto" : "smooth" });
-    const label = VIEWS.find((v) => v.id === view).label;
-    document.title = view === "presentation" ? `${P.name} · Ingénieur Data & IA` : `${label} · ${P.name}`;
+    setViewTitle(view);
 
     const enter = () => {
       if (token !== state.navToken) return;
